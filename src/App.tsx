@@ -1,0 +1,451 @@
+import type { WalkthroughActions, WalkthroughStatus } from './scene/Walkthrough'
+import FurnitureCatalogue from './components/FurnitureCatalogue'
+import { defaultLighting } from './lib/lighting'
+import { createHistory, historyReducer } from './lib/history'
+import { validPlacement } from './lib/placement'
+import { useState, useRef, useCallback, useReducer, useEffect } from 'react'
+import RoomScene from './scene/RoomScene'
+import { furnitureBounds, clampPosition } from './lib/furnitureBounds'
+import type { Project } from './lib/projectStorage'
+import DesignManager from './components/DesignManager'
+import { overlaps, hasOverlaps, findFreeFurniture, findDuplicatePosition } from './lib/collision'
+import { furnitureCatalogue } from './lib/furniture'
+import type { FurnitureKind, FurnitureItem } from './lib/furniture'
+import { openingError } from './lib/openings'
+import type { Opening } from './lib/openings'
+import { themes, defaultFinishes } from './lib/finishes'
+import type { Finishes } from './lib/finishes'
+import './App.css'
+
+const initialFurniture: FurnitureItem[] = [{ id: 'table-1', kind: 'table', x: 0, z: 0, rotation: 0 }]
+
+const initialProject: Project = {
+  version: 5, lighting:{...defaultLighting}, room: {width:4,length:3,height:2.6}, furniture:initialFurniture,
+  openings:[], finishes:{...defaultFinishes},
+}
+
+function App() {
+  const [history, dispatch] = useReducer(historyReducer, initialProject, createHistory)
+  const currentProject = history.present
+  const {finishes, furniture, openings, lighting} = currentProject
+  const {width:roomWidth,length:roomLength,height:roomHeight} = currentProject.room
+  const edit = useCallback((update: (project: Project) => Project) => dispatch({type:'edit',update}), [])
+  const setFurniture = useCallback((update: (items: FurnitureItem[]) => FurnitureItem[]) => {
+    edit(project => ({...project,furniture:update(project.furniture)}))
+  },[edit])
+  function setFinishes(update: Finishes | ((previous: Finishes) => Finishes)) {
+    edit(project => ({...project,finishes:typeof update === 'function' ? update(project.finishes) : update}))
+  }
+  function setRoomHeight(height: number) {
+    edit(project => ({...project,room:{...project.room,height}}))
+  }
+  function setOpenings(next: Opening[]) { edit(project => ({...project,openings:next})) }
+  const beginControl = (target: EventTarget) => {
+    if (target instanceof HTMLInputElement && (target.type === 'range' || target.type === 'color')) dispatch({type:'begin'})
+  }
+  const endControl = () => dispatch({type:'end'})
+  useEffect(() => {
+    const end = (event: Event) => {
+      if (event.type === 'pointerup' && document.activeElement instanceof HTMLInputElement && document.activeElement.type === 'color') return
+      dispatch({type:'end'})
+    }
+    const key = (event: KeyboardEvent) => {
+      const target=event.target
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input,textarea,select'))) return
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && (event.key.toLowerCase()==='z' || event.key.toLowerCase()==='y')) {
+        event.preventDefault()
+        dispatch({type:event.shiftKey || event.key.toLowerCase()==='y' ? 'redo' : 'undo'})
+      }
+    }
+    window.addEventListener('pointerup',end)
+    window.addEventListener('pointercancel',end)
+    window.addEventListener('blur',end)
+    window.addEventListener('keydown',key)
+    return () => {
+      window.removeEventListener('pointerup',end)
+      window.removeEventListener('pointercancel',end)
+      window.removeEventListener('blur',end)
+      window.removeEventListener('keydown',key)
+    }
+  }, [])
+  const activeTheme = Object.entries(themes).find(([, theme]) =>
+    theme.finishes.wallColor === finishes.wallColor
+    && theme.finishes.floorColor === finishes.floorColor
+    && theme.finishes.floorRoughness === finishes.floorRoughness)?.[0]
+  const [openingMessage, setOpeningMessage] = useState('')
+  const walkthrough = useRef<WalkthroughActions>(null)
+  const [floorPlan,setFloorPlan] = useState(false)
+  const [walking,setWalking] = useState(false)
+  const [walkStatus,setWalkStatus] = useState<WalkthroughStatus>({active:false,locked:false,message:''})
+  const [cutaway, setCutaway] = useState(true)
+  const [selectedId, setSelectedId] = useState<string | null>('table-1')
+  const selectedItem = furniture.find((item) => item.id === selectedId)
+  const [placementMessage, setPlacementMessage] = useState('')
+  const [storageMessage, setStorageMessage] = useState('')
+  const bounds = furnitureBounds(roomWidth, roomLength, selectedItem?.rotation ?? 0, selectedItem?.kind ?? 'table')
+  // Keep the room slider on its half-metre steps while fitting the table.
+  const minRoomWidth = Math.max(1, Math.ceil((Math.max(0, ...furniture.map((item) => furnitureBounds(roomWidth, roomLength, item.rotation, item.kind).spanX)) - 1e-9) / 0.5) * 0.5)
+  const minRoomLength = Math.max(1, Math.ceil((Math.max(0, ...furniture.map((item) => furnitureBounds(roomWidth, roomLength, item.rotation, item.kind).spanZ)) - 1e-9) / 0.5) * 0.5)
+  const maxRoomWidth = 10
+  const widthStep = 0.5
+  const floorArea = roomWidth * roomLength
+
+  function updateLayout(width: number, length: number) {
+    const error = openingError(openings, width, roomHeight)
+    if (error) { setPlacementMessage(error); return }
+    const limits = furniture.map((item) => furnitureBounds(width, length, item.rotation, item.kind))
+    if (limits.some((limit) => !limit.fits)) {
+      setPlacementMessage('Enlarge the room so every item can fit.')
+      return
+    }
+    const proposed = furniture.map((item, index) => ({
+      ...item,
+      x: clampPosition(item.x, limits[index].maxX),
+      z: clampPosition(item.z, limits[index].maxZ),
+    }))
+    if (hasOverlaps(proposed)) {
+      setPlacementMessage('That room size would push furniture together. Move the furniture first.')
+      return
+    }
+    edit(project => ({...project,room:{...project.room,width,length},furniture:proposed}))
+    setPlacementMessage('')
+  }
+
+  const moveFurniture = useCallback((id: string, x: number, z: number) => {
+    const item = furniture.find(entry => entry.id === id)
+    if (!item) return
+    const next = {...item,x,z}
+    if (!validPlacement(next,furniture,roomWidth,roomLength)) return
+    setFurniture(previous => previous.map(entry => entry.id === id ? next : entry))
+    setPlacementMessage('Furniture placed.')
+  },[furniture,roomWidth,roomLength,setFurniture,setPlacementMessage])
+
+  function updateSelected(changes: Partial<Pick<FurnitureItem, 'x' | 'z' | 'rotation'>>) {
+    if (!selectedItem) return
+    const next = { ...selectedItem, ...changes }
+    const limit = furnitureBounds(roomWidth, roomLength, next.rotation, next.kind)
+    if (!limit.fits) {
+      setPlacementMessage('This item cannot fit at that angle. Enlarge the room first.')
+      return
+    }
+    next.x = clampPosition(next.x, limit.maxX)
+    next.z = clampPosition(next.z, limit.maxZ)
+    if (furniture.some((item) => item.id !== next.id && overlaps(next, item))) {
+      setPlacementMessage('That position or rotation overlaps another item.')
+      return
+    }
+    setFurniture((previous) => previous.map((item) => item.id === next.id ? next : item))
+    setPlacementMessage('')
+  }
+
+  function addFurniture(kind: FurnitureKind) {
+    const item = findFreeFurniture(roomWidth, roomLength, furniture, crypto.randomUUID(), kind)
+    if (!item) {
+      setPlacementMessage('No free position found. Move existing furniture or enlarge the room.')
+      return
+    }
+    setFurniture((previous) => [...previous, item])
+    setSelectedId(item.id)
+    setPlacementMessage(`${furnitureCatalogue[kind].label} added in a free position.`)
+  }
+
+  function duplicateSelected() {
+    if (!selectedItem) return
+    const copy = findDuplicatePosition(roomWidth, roomLength, furniture, selectedItem, crypto.randomUUID())
+    if (!copy) {
+      setPlacementMessage('No free position found for a copy. Move furniture or enlarge the room.')
+      return
+    }
+    setFurniture(previous => [...previous, copy])
+    setSelectedId(copy.id)
+    setPlacementMessage(`${furnitureCatalogue[copy.kind].label} duplicated. The copy is selected.`)
+  }
+
+  function deleteSelected() {
+    setFurniture((previous) => previous.filter((item) => item.id !== selectedId))
+    setSelectedId(null)
+    setPlacementMessage('')
+  }
+
+  function updateOpenings(next: Opening[]) {
+    const error = openingError(next, roomWidth, roomHeight)
+    if (error) { setOpeningMessage(error); return }
+    setOpenings(next)
+    setOpeningMessage('')
+  }
+
+  function addOpening(kind: Opening['kind']) {
+    if (openings.some(o => o.kind === kind)) return
+    const base = { id: crypto.randomUUID(), kind, wall: 'back' as const,
+      width: kind === 'door' ? 0.9 : 1.2,
+      height: kind === 'door' ? 2.1 : 1,
+      sillHeight: kind === 'door' ? 0 : 0.9 }
+    for (let i=0; i<=Math.ceil(roomWidth*10); i++) {
+      for (const sign of [1,-1]) {
+        const candidate = {...base, offset: sign*i/10}
+        if (!openingError([...openings,candidate],roomWidth,roomHeight)) {
+          updateOpenings([...openings,candidate]); return
+        }
+      }
+    }
+    setOpeningMessage('No space for this opening. Enlarge the room or move the other opening.')
+  }
+
+  function loadDesign(project: Project) {
+    dispatch({type:'load',project})
+    setSelectedId(project.furniture[0]?.id ?? null)
+    setOpeningMessage('')
+    setPlacementMessage('')
+    setStorageMessage('')
+  }
+
+  return (
+    <div className="editor-shell"
+        onPointerDownCapture={event => beginControl(event.target)}
+        onFocusCapture={event => beginControl(event.target)}
+        onKeyDownCapture={event => { if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End','PageUp','PageDown'].includes(event.key)) beginControl(event.target) }}
+        onKeyUpCapture={endControl} onBlurCapture={endControl}>
+      <header className="editor-header">
+        <div className="brand"><span className="brand-mark" aria-hidden="true">⌂</span><div><h1>Interior Design Visualiser</h1><p>Your room, your possibilities</p></div></div>
+        <div className="history-actions">
+          <button type="button" title="Undo (⌘/Ctrl+Z)" disabled={!history.past.length && !history.start} onClick={() => dispatch({type:'undo'})}>↶ Undo</button>
+          <button type="button" title="Redo (⌘/Ctrl+Shift+Z)" disabled={!history.future.length} onClick={() => dispatch({type:'redo'})}>↷ Redo</button>
+        </div>
+      </header>
+      <main className="editor-grid">
+        <aside className="editor-panel setup-panel" aria-label="Design and room settings">
+          <div className="panel-heading"><h2>Design studio</h2><p>Build the space. Explore a style.</p></div>
+          <details open><summary>Saved designs</summary><div className="panel-section">
+            <DesignManager project={currentProject} onLoad={loadDesign} />
+          </div></details>
+          <details open><summary>Room dimensions</summary><div className="panel-section">
+        <label>
+          Room width: {roomWidth.toFixed(1)} m
+          <input
+            type="range"
+            min={minRoomWidth}
+            max={maxRoomWidth}
+            step={widthStep}
+            value={roomWidth}
+            onChange={(event) => {
+              updateLayout(Number(event.target.value), roomLength)
+            }}
+          />
+        </label>
+        <label>
+          Room length: {roomLength.toFixed(1)} m
+          <input type="range" min={minRoomLength} max={Math.max(10, roomLength)} step="0.5"
+            value={roomLength} onChange={(event) => updateLayout(roomWidth, Number(event.target.value))} />
+        </label>
+        <label>
+          Ceiling height: {roomHeight.toFixed(1)} m
+          <input
+            type="range"
+            min="2"
+            max="4"
+            step="0.1"
+            value={roomHeight}
+            onChange={(event) => {
+              const height = Number(event.target.value)
+              const error = openingError(openings, roomWidth, height)
+              if (error) { setPlacementMessage(error); return }
+              setRoomHeight(height)
+              setPlacementMessage('')
+            }}
+          />
+        </label>
+            <p>Minimum width for this arrangement: {minRoomWidth.toFixed(1)} m</p>
+            <div className="room-actions">
+        <button
+          type="button"
+          className="counter"
+          disabled={roomWidth >= maxRoomWidth}
+          onClick={() => updateLayout(Math.min(maxRoomWidth, roomWidth + widthStep), roomLength)}
+        >
+          Increase room width
+        </button>
+        <button
+          type="button"
+          className="counter"
+          onClick={() => updateLayout(roomWidth, roomLength + 1)}
+        >
+          Increase room length
+        </button>
+        <button
+          type="button"
+          className="counter"
+          disabled={roomWidth <= minRoomWidth}
+          onClick={() => updateLayout(Math.max(minRoomWidth, roomWidth - widthStep), roomLength)}
+        >
+          Decrease room width
+        </button>
+        <button
+          type="button"
+          className='counter'
+          onClick={() => {
+            edit(() => initialProject)
+            setOpeningMessage('')
+            setSelectedId('table-1')
+            setPlacementMessage('')
+            setStorageMessage('Room reset. Your saved design is unchanged.')
+          }}
+        >
+          Reset room
+        </button>
+            </div>
+            <p role="status">{storageMessage}</p>
+          </div></details>
+          <details><summary>Doors &amp; windows</summary><div className="panel-section">
+        <fieldset>
+          <legend>Back-wall openings</legend>
+          <button type="button" disabled={openings.some(o => o.kind === 'door')} onClick={() => addOpening('door')}>Add door</button>
+          <button type="button" disabled={openings.some(o => o.kind === 'window')} onClick={() => addOpening('window')}>Add window</button>
+          <p>Dimensions are in metres. The door panel is shown open; furniture clearance is not checked yet.</p>
+          {openings.map(o => <fieldset key={o.id}>
+            <legend>{o.kind === 'door' ? 'Door' : 'Window'}</legend>
+            {(['offset','width','height','sillHeight'] as const).filter(key => o.kind !== 'door' || key !== 'sillHeight').map(key => (
+              <label key={key} style={{display:'block'}}>
+                {{offset:'Position from wall centre',width:'Opening width',height:'Opening height',sillHeight:'Height above floor'}[key]}: {o[key].toFixed(2)} m
+                <input type="range" min={key === 'offset' ? -roomWidth/2 : key === 'sillHeight' ? 0 : 0.4}
+                  max={key === 'offset' ? roomWidth/2 : key === 'width' ? roomWidth : roomHeight}
+                  step="0.05" value={o[key]}
+                  onChange={event => updateOpenings(openings.map(item => item.id === o.id ? {...item,[key]:Number(event.target.value)} : item))} />
+              </label>
+            ))}
+            <button type="button" onClick={() => updateOpenings(openings.filter(item => item.id !== o.id))}>Remove {o.kind}</button>
+          </fieldset>)}
+          <p role="status">{openingMessage}</p>
+        </fieldset>
+          </div></details>
+          <details open><summary>Lighting &amp; shadows</summary><div className="panel-section">
+            <label><input type="checkbox" checked={lighting.shadows}
+              onChange={event => edit(project => ({...project,lighting:{...project.lighting,shadows:event.target.checked}}))} /> Show shadows</label>
+            <label>Light intensity: {lighting.intensity.toFixed(1)}
+              <input type="range" min="0" max="4" step="0.1" value={lighting.intensity}
+                onChange={event => edit(project => ({...project,lighting:{...project.lighting,intensity:Number(event.target.value)}}))} />
+            </label>
+            <label>Light direction: {lighting.direction}°
+              <input type="range" min="0" max="360" step="5" value={lighting.direction}
+                onChange={event => edit(project => ({...project,lighting:{...project.lighting,direction:Number(event.target.value)}}))} />
+            </label>
+            <p>Elevated studio lighting. Hidden cutaway walls do not cast shadows.</p>
+          </div></details>
+          <details><summary>Colours &amp; finishes</summary><div className="panel-section">
+        <fieldset>
+          <legend>Room finishes</legend>
+          <p>Palette: {activeTheme ? themes[activeTheme].label : 'Custom'}</p>
+          <div style={{display:'flex',gap:8,justifyContent:'center',flexWrap:'wrap'}}>
+            {Object.entries(themes).map(([key, theme]) => (
+              <button key={key} type="button" aria-pressed={activeTheme === key}
+                onClick={() => setFinishes({...theme.finishes})}>{theme.label}</button>
+            ))}
+          </div>
+          <label style={{display:'block'}}>
+            Wall colour
+            <input type="color" value={finishes.wallColor}
+              onChange={event => setFinishes(previous => ({...previous,wallColor:event.target.value}))} />
+          </label>
+          <label style={{display:'block'}}>
+            Floor colour
+            <input type="color" value={finishes.floorColor}
+              onChange={event => setFinishes(previous => ({...previous,floorColor:event.target.value}))} />
+          </label>
+          <label style={{display:'block'}}>
+            Floor roughness: {finishes.floorRoughness.toFixed(2)} (smooth to matte)
+            <input type="range" min="0" max="1" step="0.05" value={finishes.floorRoughness}
+              onChange={event => setFinishes(previous => ({...previous,floorRoughness:Number(event.target.value)}))} />
+          </label>
+        </fieldset>
+          </div></details>
+        </aside>
+        <section className="viewport-panel" aria-label="Interactive 3D room">
+          <div className="viewport-toolbar">
+            <div><strong>Room preview</strong><span>{roomWidth.toFixed(1)} × {roomLength.toFixed(1)} m · {floorArea.toFixed(1)} m²</span></div>
+        <div className="view-actions">
+          <button type="button" aria-pressed={!floorPlan && !walking} onClick={() => {walkthrough.current?.exit();setFloorPlan(false)}}>Overview</button>
+          <button type="button" aria-pressed={floorPlan} onClick={() => {walkthrough.current?.exit();setFloorPlan(true)}}>Floor plan</button>
+          <button type="button" disabled={floorPlan} title={floorPlan ? 'Switch to Overview to enter walkthrough' : undefined} aria-pressed={walking}
+            onClick={() => walking ? walkthrough.current?.resume() : walkthrough.current?.enter()}>{walking ? 'Resume mouse-look' : 'Enter walkthrough'}</button>
+        <label>
+          <input
+            type="checkbox"
+            disabled={floorPlan || walking}
+            checked={cutaway}
+            onChange={(event) => {
+              setCutaway(event.target.checked)
+            }}
+          />
+          Cutaway view
+        </label>
+        </div>
+          </div>
+          <div className="viewport-stage">
+          <RoomScene
+            floorPlan={floorPlan} walking={walking} walkthrough={walkthrough} onWalking={setWalking} onWalkStatus={setWalkStatus}
+            width={roomWidth}
+            length={roomLength}
+            height={roomHeight}
+            cutaway={cutaway}
+            openings={openings}
+            finishes={finishes}
+            lighting={lighting}
+            furniture={furniture}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onMove={moveFurniture}
+            onFeedback={setPlacementMessage}
+          />
+          </div>
+          <div className="viewport-footer">
+            <p>{walking ? 'WASD / arrows to walk · Mouse to look · Esc releases mouse · Overview returns to editing' : floorPlan ? 'Drag furniture to move · Drag empty floor to pan · Scroll to zoom · Esc cancels dragging' : 'Drag furniture to move · Drag the room to orbit · Scroll to zoom · Esc to cancel'}</p>
+            {walkStatus.message && <p role="status">{walkStatus.message}</p>}
+            <p className="placement-status" role="status">{placementMessage || 'Green footprint: valid placement. Red footprint: blocked.'}</p>
+          </div>
+        </section>
+        <aside className="editor-panel furniture-panel" aria-label="Furniture and selection">
+          <div className="panel-heading"><h2>Furniture</h2><p>Add an item, then make it yours.</p></div>
+          <div className="panel-section">
+        <div>
+          <FurnitureCatalogue onAdd={addFurniture} />
+          <h3 className="selection-heading">Selected furniture</h3>
+          <button type="button" disabled={!selectedItem} onClick={duplicateSelected}>Duplicate selected</button>
+          <button type="button" className="counter" disabled={!selectedItem} onClick={deleteSelected}>Delete selected</button>
+          <label>
+            Selected furniture
+            <select value={selectedItem?.id ?? ''} onChange={(event) => setSelectedId(event.target.value || null)}>
+              <option value="">None</option>
+              {furniture.map((item, index) => <option key={item.id} value={item.id}>{furnitureCatalogue[item.kind].label} {index + 1}</option>)}
+            </select>
+          </label>
+          <p>{furniture.length} item(s). Click furniture to select it; its top or seat turns blue.</p>
+        </div>
+        {selectedItem ? (
+          <div>
+            <label>
+              Position X: {selectedItem.x.toFixed(1)} m
+              <input type="range" min={-bounds.maxX} max={bounds.maxX} step="any"
+                disabled={bounds.maxX === 0} value={selectedItem.x}
+                onChange={(event) => updateSelected({ x: Number(event.target.value) })} />
+            </label>
+            <label>
+              Position Z: {selectedItem.z.toFixed(1)} m
+              <input type="range" min={-bounds.maxZ} max={bounds.maxZ} step="any"
+                disabled={bounds.maxZ === 0} value={selectedItem.z}
+                onChange={(event) => updateSelected({ z: Number(event.target.value) })} />
+            </label>
+            <label>
+              Rotation: {selectedItem.rotation}°
+              <input type="range" min="0" max="360" step="15" value={selectedItem.rotation}
+                onChange={(event) => updateSelected({ rotation: Number(event.target.value) })} />
+            </label>
+          </div>
+        ) : <p>Select furniture to move or rotate it.</p>}
+          </div>
+          <div className="panel-tip"><strong>A little precision</strong><p>Drag to arrange quickly. Use the sliders for exact positioning and rotation.</p><p>Undo remembers up to 50 edits. Switching designs starts a fresh history.</p></div>
+        </aside>
+      </main>
+    </div>
+  )
+}
+
+export default App

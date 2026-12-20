@@ -1,0 +1,86 @@
+import { defaultLighting, parseLighting } from './lighting'
+import type { Lighting } from './lighting'
+import { defaultFinishes, parseFinishes } from './finishes'
+import type { Finishes } from './finishes'
+import { openingError } from './openings'
+import type { Opening } from './openings'
+import { hasOverlaps } from './collision'
+import { furnitureBounds } from './furnitureBounds'
+import type { FurnitureItem } from './furniture'
+
+export const PROJECT_KEY = 'interior-design-project'
+
+export type Project = {
+  version: 5
+  room: { width: number; length: number; height: number }
+  lighting: Lighting
+  finishes: Finishes
+  openings: Opening[]
+  furniture: FurnitureItem[]
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+export function parseProject(text: string): Project {
+  const value: unknown = JSON.parse(text)
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5)) {
+    throw new Error('This save has an unsupported format.')
+  }
+  const { room } = value
+  if (!isRecord(room)) throw new Error('The saved room is missing.')
+  const { width, length, height } = room
+  if (!isNumber(width) || !isNumber(length) || !isNumber(height)
+    || width < 1 || width > 10 || length < 1 || height < 2 || height > 4) {
+    throw new Error('The saved measurements are outside the supported range.')
+  }
+
+  // Upgrade the old single-table save in memory; storage changes only on Save.
+  let items: unknown = value.furniture
+  if (value.version === 1) {
+    if (!isRecord(value.table)) throw new Error('The saved table is missing.')
+    items = [{ ...value.table, id: 'table-1', kind: 'table' }]
+  }
+  if (!Array.isArray(items)) throw new Error('The furniture list is missing.')
+  const ids = new Set<string>()
+  const furniture: FurnitureItem[] = items.map((item: unknown) => {
+    if (!isRecord(item)) throw new Error('Invalid furniture item.')
+    const { id, kind, x, z, rotation } = item
+    if (typeof id !== 'string' || id.trim() === '' || ids.has(id) || (kind !== 'table' && kind !== 'chair' && kind !== 'diningChair')
+      || !isNumber(x) || !isNumber(z) || !isNumber(rotation)
+      || rotation < 0 || rotation > 360) {
+      throw new Error('Invalid furniture identity or measurements.')
+    }
+    ids.add(id)
+    const bounds = furnitureBounds(width, length, rotation, kind)
+    if (!bounds.fits || Math.abs(x) > bounds.maxX + 1e-9
+      || Math.abs(z) > bounds.maxZ + 1e-9) {
+      throw new Error('Saved furniture extends outside the room.')
+    }
+    return { id, kind, x, z, rotation }
+  })
+  if (hasOverlaps(furniture)) throw new Error('Saved furniture overlaps.')
+  const openings: Opening[] = value.version >= 3 ? value.openings as Opening[] : []
+  if (!Array.isArray(openings)) throw new Error('Invalid saved openings.')
+  const error = openingError(openings, width, height)
+  if (error) throw new Error(error)
+  const finishes = value.version >= 4 ? parseFinishes(value.finishes) : { ...defaultFinishes }
+  const lighting = value.version === 5 ? parseLighting(value.lighting) : {...defaultLighting}
+  return { version: 5, lighting, finishes, openings, room: { width, length, height }, furniture }
+}
+
+export function saveProject(storage: Pick<Storage, 'setItem'>, project: Project) {
+  const text = JSON.stringify(project)
+  parseProject(text)
+  storage.setItem(PROJECT_KEY, text)
+}
+
+export function loadProject(storage: Pick<Storage, 'getItem'>): Project | null {
+  const text = storage.getItem(PROJECT_KEY)
+  return text === null ? null : parseProject(text)
+}

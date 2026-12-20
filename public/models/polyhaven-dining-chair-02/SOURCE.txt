@@ -1,0 +1,17 @@
+Dining Chair 02
+Author: James Ray Cock
+Source: https://polyhaven.com/a/dining_chair_02
+License: CC0 1.0 — https://polyhaven.com/license
+License deed: https://creativecommons.org/publicdomain/zero/1.0/
+Downloaded: 2026-12-16, official Poly Haven 1K glTF distribution.
+Metadata: https://api.polyhaven.com/info/dining_chair_02
+Manifest: https://api.polyhaven.com/files/dining_chair_02
+
+Dimensions from glTF position bounds, confirmed against source metadata:
+Width X: 0.4335707724094391 m
+Depth Z: 0.5764201134443283 m
+Height Y: 0.9733776897192001 m
+No scale distortion applied. Runtime centres X/Z and moves bottom Y to zero.
+These are source asset measurements, not manufacturer-verified retail dimensions.
+Original files and texture maps are unmodified; MD5 checked against manifest.
+Asset is bundled locally and requires no external requests at runtime.
