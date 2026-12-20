@@ -16,6 +16,10 @@ type RoomProps = {
 export default function Room({ width, length, height, hideWalls = false, cutaway, openings, finishes }: RoomProps) {
     const wallThickness = 0.15
     const floorThickness = 0.1
+    // In plan view the visible floor matches the interior placement bounds.
+    const floorWidth = hideWalls ? width : width + wallThickness * 2
+    const floorLength = hideWalls ? length : length + wallThickness * 2
+    const boundaryThickness = 0.02
 
     return (
         <group>
@@ -23,11 +27,26 @@ export default function Room({ width, length, height, hideWalls = false, cutaway
             <mesh castShadow receiveShadow position={[0, -floorThickness / 2, 0]}>
                 <boxGeometry
                     args={[
-                        width + wallThickness * 2,
+                        floorWidth,
                         floorThickness,
-                        length + wallThickness * 2]} />
+                        floorLength]} />
                 <meshStandardMaterial color={finishes.floorColor} roughness={finishes.floorRoughness} />
             </mesh>
+
+            {hideWalls && <group>
+                {[-1, 1].map(side => <group key={side}>
+                    <mesh position={[side * (width - boundaryThickness) / 2, 0.012, 0]}
+                        rotation={[-Math.PI / 2, 0, 0]} raycast={() => {}}>
+                        <planeGeometry args={[boundaryThickness, length]} />
+                        <meshBasicMaterial color="#254f46" toneMapped={false} />
+                    </mesh>
+                    <mesh position={[0, 0.012, side * (length - boundaryThickness) / 2]}
+                        rotation={[-Math.PI / 2, 0, 0]} raycast={() => {}}>
+                        <planeGeometry args={[width, boundaryThickness]} />
+                        <meshBasicMaterial color="#254f46" toneMapped={false} />
+                    </mesh>
+                </group>)}
+            </group>}
 
             <group visible={!hideWalls}>
             <group position={[0, 0, -(length + wallThickness) / 2]}>

@@ -11,7 +11,7 @@ Imagine your space, then step inside. Room for Thought is a personal 3D room-pla
 - Optional 10 cm, 25 cm, or 50 cm grid snapping while dragging, with a matching floor grid.
 - Room-boundary and furniture-overlap checks, with valid/invalid drag previews.
 - Four-wall clearances for selected furniture, with dimension lines and live drag labels in floor-plan view.
-- Perspective overview, orthographic floor plan, and eye-level walkthrough views.
+- Perspective overview, orthographic floor plan, and eye-level walkthrough views. The floor plan shows only the usable interior floor, with an outline marking its placement boundary.
 - Colour presets, custom finishes, and adjustable lighting and shadows.
 - Snapshot-based undo and redo, with up to 50 edits.
 - Named design alternatives, duplication, and switching.
