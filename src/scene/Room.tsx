@@ -63,7 +63,7 @@ export default function Room({ selectedOpeningId, onOpeningSelect, width, length
                 const transform=wallTransform(wall,width,length)
                 return <group key={wall} position={[transform.x,0,transform.z]} rotation={[0,transform.rotation,0]}
                   visible={wall===sharedWall || !cutaway || (wall !== 'front' && wall !== 'right')}>
-                  <OpeningWall selectedOpeningId={selectedOpeningId} onOpeningSelect={wall===sharedWall ? onOpeningSelect : undefined} width={wallSpan(wall,width,length)+wallThickness*2} height={height}
+                  <OpeningWall selectedOpeningId={selectedOpeningId} onOpeningSelect={onOpeningSelect} width={wallSpan(wall,width,length)+wallThickness*2} height={height}
                     thickness={wallThickness} openings={openings.filter(o=>o.wall===wall)} wallColor={finishes.wallColor} />
                 </group>
               })}

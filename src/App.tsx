@@ -37,7 +37,9 @@ const initialProject: Project = {
 
 function App() {
   const [history, dispatch] = useReducer(historyReducer, initialProject, createHistory)
-  const [connectionSelected,setConnectionSelected] = useState(false)
+  const [openingSelection,setOpeningSelection] = useState<{roomIndex:number;id:string}|null>(null)
+  const openingPanel = useRef<HTMLDetailsElement>(null)
+  const openingSettings = useRef<HTMLFieldSetElement>(null)
   const [roomIndex,setRoomIndex] = useState(0)
   const activeRoomIndex=history.present.adjacent ? roomIndex : 0
   const layoutProject=history.present
@@ -168,7 +170,7 @@ function App() {
       return
     }
     setFurniture((previous) => [...previous, item])
-    setConnectionSelected(false);setSelectedId(item.id)
+    setOpeningSelection(null);setSelectedId(item.id)
     setPlacementMessage(`${furnitureCatalogue[kind].label} added in a free position.`)
   }
 
@@ -216,7 +218,7 @@ function App() {
       return
     }
     setFurniture(previous => [...previous, copy])
-    setConnectionSelected(false);setSelectedId(copy.id)
+    setOpeningSelection(null);setSelectedId(copy.id)
     setPlacementMessage(`${furnitureCatalogue[copy.kind].label} duplicated. The copy is selected.`)
   }
 
@@ -228,13 +230,15 @@ function App() {
 
   function updateOpenings(next: Opening[]) {
     if(layoutProject.adjacent && next.some(o => o.id!==CONNECTION_ID && o.wall===(activeRoomIndex===0?'right':'left'))) {
-      setOpeningMessage('This is the shared wall. Its connecting doorway is managed by the two-room layout.');return
+      setOpeningMessage('This is the shared wall. Its connecting doorway is managed by the two-room layout.');return false
     }
     const error = openingError(next, roomWidth, roomHeight, roomLength)
-    if (error) { setOpeningMessage(error); return }
-    if (hasBlockedDoor(furniture,next,roomLength,roomWidth)) {setOpeningMessage('This door swing would overlap furniture. Move the furniture first.');return}
+    if (error) { setOpeningMessage(error); return false }
+    if (hasBlockedDoor(furniture,next,roomLength,roomWidth)) {setOpeningMessage('This door swing would overlap furniture. Move the furniture first.');return false}
     setOpenings(next)
+    if(openingSelection?.roomIndex===activeRoomIndex && !next.some(o=>o.id===openingSelection.id))setOpeningSelection(null)
     setOpeningMessage('')
+    return true
   }
 
   function addOpening(kind: Opening['kind']) {
@@ -247,7 +251,8 @@ function App() {
       for (const sign of [1,-1]) {
         const candidate = {...base, offset: sign*i/10}
         if (!openingError([...openings,candidate],roomWidth,roomHeight,roomLength) && !hasBlockedDoor(furniture,[...openings,candidate],roomLength,roomWidth)) {
-          updateOpenings([...openings,candidate]); return
+          if(updateOpenings([...openings,candidate])){setSelectedId(null);setOpeningSelection({roomIndex:activeRoomIndex,id:candidate.id});setOpeningWall(candidate.wall)}
+          return
         }
       }
     }
@@ -262,8 +267,18 @@ function App() {
       setPlacementMessage('Room 2 added with a shared connecting doorway.')
     } catch(error) {setPlacementMessage(error instanceof Error ? error.message : 'Unable to add room.')}
   }
-  const selectFurniture = useCallback((id:string|null)=>{setConnectionSelected(false);setSelectedId(id)},[])
-  function selectConnection(){setSelectedId(null);setConnectionSelected(true)}
+  const selectFurniture = useCallback((id:string|null)=>{setOpeningSelection(null);setSelectedId(id)},[])
+  function selectOpening(index:number,id:string) {
+    const room=selectedRoomProject(layoutProject,index)
+    const opening=room.openings.find(o=>o.id===id)
+    if(!opening)return
+    setSelectedId(null);setRoomIndex(index);setOpeningWall(opening.wall)
+    setOpeningSelection({roomIndex:index,id});setOpeningMessage('')
+    if(openingPanel.current)openingPanel.current.open=true
+  }
+  useEffect(()=>{
+    if(openingSelection)openingSettings.current?.scrollIntoView({block:'nearest'})
+  },[openingSelection])
   function positionConnection(offset:number):string|null {
     const next=moveConnectingDoor(layoutProject,offset)
     if(typeof next==='string'){setPlacementMessage(next);return next}
@@ -271,9 +286,9 @@ function App() {
     setPlacementMessage('Connecting door position updated.')
     return null
   }
-  function chooseRoom(index:number) {setConnectionSelected(false);walkthrough.current?.exit();setRoomIndex(index);setSelectedId(null);setOpeningMessage('')}
+  function chooseRoom(index:number) {setOpeningSelection(null);walkthrough.current?.exit();setRoomIndex(index);setSelectedId(null);setOpeningMessage('')}
   function loadDesign(project: Project) {
-    setConnectionSelected(false)
+    setOpeningSelection(null)
     setRoomIndex(0)
     dispatch({type:'load',project})
     setSelectedId(project.furniture[0]?.id ?? null)
@@ -378,7 +393,7 @@ function App() {
             </div>
             <p role="status">{storageMessage}</p>
           </div></details>
-          <details><summary>Doors &amp; windows</summary><div className="panel-section">
+          <details ref={openingPanel}><summary>Doors &amp; windows</summary><div className="panel-section">
         <fieldset>
           <legend>Wall openings — Room {activeRoomIndex+1}</legend>
           <label>Add to wall<select value={openingWall} onChange={event=>setOpeningWall(event.target.value as Wall)}>
@@ -387,15 +402,21 @@ function App() {
           <button type="button" onClick={() => addOpening('door')}>Add door</button>
           <button type="button" onClick={() => addOpening('window')}>Add window</button>
           <p>Dimensions are in metres. Doors open inward to 90°. Hinge sides are named as seen from inside the room facing the selected wall. Furniture must stay outside the swing area.</p>
-          {openings.filter(o=>o.id!==CONNECTION_ID).map(o => <fieldset key={o.id}>
-            <legend>{o.kind === 'door' ? 'Door' : 'Window'} — {o.wall} wall</legend>
-            <label>Wall<select value={o.wall} onChange={event=>{
+          <label>Selected opening<select value={openingSelection?.roomIndex===activeRoomIndex && openings.some(o=>o.id===openingSelection.id) ? openingSelection.id : ''}
+            onChange={event=>event.target.value ? selectOpening(activeRoomIndex,event.target.value) : setOpeningSelection(null)}>
+            <option value="">Choose an opening</option>
+            {openings.map((o,index)=><option key={o.id} value={o.id}>{o.id===CONNECTION_ID ? 'Connecting door' : `${o.kind==='door'?'Door':'Window'} ${index+1}`} — {o.wall} wall</option>)}
+          </select></label>
+          {!openingSelection && <p>Click a door in the room or choose an opening above to edit it.</p>}
+          {openings.filter(o=>openingSelection?.roomIndex===activeRoomIndex && o.id===openingSelection.id).map(o => <fieldset ref={openingSettings} key={o.id}>
+            <legend>{o.id===CONNECTION_ID ? 'Connecting door' : o.kind === 'door' ? 'Door' : 'Window'} — {o.wall} wall</legend>
+            <label>Wall<select disabled={o.id===CONNECTION_ID} value={o.wall} onChange={event=>{
               const wall=event.target.value as Wall
               dispatch({type:'end'})
-              updateOpenings(openings.map(item=>item.id===o.id ? {...item,wall} : item))
+              if(updateOpenings(openings.map(item=>item.id===o.id ? {...item,wall} : item)))setOpeningWall(wall)
             }}>{WALLS.map(wall=><option key={wall} value={wall}>{wall[0].toUpperCase()+wall.slice(1)}</option>)}</select></label>
             {o.kind === 'door' && <label>Hinge side
-              <select value={o.hingeSide ?? 'left'} onChange={event => {
+              <select disabled={o.id===CONNECTION_ID} value={o.hingeSide ?? 'left'} onChange={event => {
                 const hingeSide = event.target.value as 'left' | 'right'
                 dispatch({type:'end'})
                 updateOpenings(openings.map(item => item.id === o.id ? {...item,hingeSide} : item))
@@ -403,6 +424,12 @@ function App() {
                 <option value="left">Left hinge</option><option value="right">Right hinge</option>
               </select>
             </label>}
+            {o.id===CONNECTION_ID ? <>
+              <FurnitureSlider itemId={CONNECTION_ID} label="Position from shared wall centre" unit="m" value={o.offset}
+                min={-(roomLength/2-o.width/2-.1)} max={roomLength/2-o.width/2-.1} step={.05}
+                onSlide={positionConnection} onCommit={offset=>{dispatch({type:'end'});return positionConnection(offset)}} />
+              <p>Connects Room 1 and Room 2. Width: {o.width.toFixed(2)} m; height: {o.height.toFixed(2)} m. The shared wall, hinge and size are fixed for this prototype.</p>
+            </> : <>
             {(['offset','width','height','sillHeight'] as const).filter(key => o.kind !== 'door' || key !== 'sillHeight').map(key => (
               <label key={key} style={{display:'block'}}>
                 {{offset:'Position from wall centre',width:'Opening width',height:'Opening height',sillHeight:'Height above floor'}[key]}: {o[key].toFixed(2)} m
@@ -413,6 +440,7 @@ function App() {
               </label>
             ))}
             <button type="button" onClick={() => updateOpenings(openings.filter(item => item.id !== o.id))}>Remove {o.kind}</button>
+            </>}
           </fieldset>)}
           <p role="status">{openingMessage}</p>
         </fieldset>
@@ -494,7 +522,7 @@ function App() {
           </div>
           <div className="viewport-stage">
           <RoomScene
-            connectionSelected={connectionSelected} onConnectionSelect={selectConnection}
+            openingSelection={openingSelection} onOpeningSelect={selectOpening}
             layoutProject={layoutProject} activeRoomIndex={activeRoomIndex} onRoomSelect={chooseRoom}
             imageExporter={imageExporter}
             snapEnabled={snapEnabled} gridSize={gridSize}
@@ -526,17 +554,6 @@ function App() {
         <aside className="editor-panel furniture-panel" aria-label="Furniture and selection">
           <div className="panel-heading"><h2>Furniture</h2><p>Add an item, then make it yours.</p></div>
           <div className="panel-section">
-            {layoutProject.adjacent && <section className="wall-clearances" aria-label="Connecting door controls">
-              <button type="button" aria-pressed={connectionSelected} onClick={selectConnection}>Select connecting door</button>
-              {connectionSelected && <>
-                <FurnitureSlider itemId={CONNECTION_ID} label="Door position along shared wall" unit="m"
-                  value={layoutProject.adjacent.connection.offset}
-                  min={-(layoutProject.room.length/2-layoutProject.adjacent.connection.width/2-.1)}
-                  max={layoutProject.room.length/2-layoutProject.adjacent.connection.width/2-.1} step={.05}
-                  onSlide={positionConnection} onCommit={offset=>{dispatch({type:'end'});return positionConnection(offset)}} />
-                <p>Blue marks the selected door. Use the slider or type a position; positive values move towards the back wall. Door width stays 1 m.</p>
-              </>}
-            </section>}
         <div>
           <FurnitureCatalogue onAdd={addFurniture} />
           <h3 className="selection-heading">Selected furniture</h3>

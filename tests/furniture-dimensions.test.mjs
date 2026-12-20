@@ -345,3 +345,23 @@ test('connecting door moves reject wall limits and furniture conflicts',()=>{
   const blocked={...twoRooms,adjacent:{...twoRooms.adjacent,furniture:[{...blockingChair,x:-1.1,z:-.6}]}}
   assert.equal(typeof moveConnectingDoor(blocked,.7),'string')
 })
+
+test('every rendered door forwards selection and only the selected opening turns blue',async()=>{
+  let code=ts.transpileModule(readFileSync(resolve(root,'../scene/OpeningWall.tsx'),'utf8'),{
+    compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
+  code=code.replace(/from ['"]([^'"]+)['"]/g,(_,name)=>{
+    const target=name.startsWith('../lib/') ? moduleUrl(resolve(root,name.slice(7)+'.ts')) : import.meta.resolve(name)
+    return `from '${target}'`
+  })
+  const {default:OpeningWall}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
+  const doors=[{...door,id:'a',offset:-1},{...door,id:'b',offset:1},{...connectingDoor()}]
+  let selected=null,stopped=false
+  const tree=OpeningWall({width:6,height:2.6,thickness:.15,openings:doors,wallColor:'#ffffff',selectedOpeningId:'b',onOpeningSelect:id=>{selected=id}})
+  const groups=tree.props.children[1]
+  function materials(element){if(!element||typeof element!=='object')return [];const children=[element.props?.children].flat(Infinity);return [...(element.type==='meshStandardMaterial'?[element.props.color]:[]),...children.flatMap(materials)]}
+  for(const group of groups){
+    group.props.onClick({stopPropagation:()=>{stopped=true}})
+    assert.equal(selected,group.key);assert(stopped)
+    assert.equal(materials(group).includes('#3b82f6'),group.key==='b')
+  }
+})
