@@ -1,4 +1,4 @@
-import { selectedRoomProject, updateRoomProject, connectingDoor, CONNECTION_ID } from './lib/adjacentRooms'
+import { selectedRoomProject, updateRoomProject, connectingDoor, CONNECTION_ID, moveConnectingDoor } from './lib/adjacentRooms'
 import { parseProject } from './lib/projectStorage'
 import { WALLS, wallSpan } from './lib/walls'
 import type { Wall } from './lib/walls'
@@ -31,12 +31,13 @@ import './App.css'
 const initialFurniture: FurnitureItem[] = [{ id: 'table-1', kind: 'table', x: 0, z: 0, rotation: 0 }]
 
 const initialProject: Project = {
-  version: 9, lighting:{...defaultLighting}, room: {width:4,length:3,height:2.6}, furniture:initialFurniture,
+  version: 10, lighting:{...defaultLighting}, room: {width:4,length:3,height:2.6}, furniture:initialFurniture,
   openings:[], finishes:{...defaultFinishes},
 }
 
 function App() {
   const [history, dispatch] = useReducer(historyReducer, initialProject, createHistory)
+  const [connectionSelected,setConnectionSelected] = useState(false)
   const [roomIndex,setRoomIndex] = useState(0)
   const activeRoomIndex=history.present.adjacent ? roomIndex : 0
   const layoutProject=history.present
@@ -167,7 +168,7 @@ function App() {
       return
     }
     setFurniture((previous) => [...previous, item])
-    setSelectedId(item.id)
+    setConnectionSelected(false);setSelectedId(item.id)
     setPlacementMessage(`${furnitureCatalogue[kind].label} added in a free position.`)
   }
 
@@ -215,7 +216,7 @@ function App() {
       return
     }
     setFurniture(previous => [...previous, copy])
-    setSelectedId(copy.id)
+    setConnectionSelected(false);setSelectedId(copy.id)
     setPlacementMessage(`${furnitureCatalogue[copy.kind].label} duplicated. The copy is selected.`)
   }
 
@@ -261,8 +262,18 @@ function App() {
       setPlacementMessage('Room 2 added with a shared connecting doorway.')
     } catch(error) {setPlacementMessage(error instanceof Error ? error.message : 'Unable to add room.')}
   }
-  function chooseRoom(index:number) {walkthrough.current?.exit();setRoomIndex(index);setSelectedId(null);setOpeningMessage('')}
+  const selectFurniture = useCallback((id:string|null)=>{setConnectionSelected(false);setSelectedId(id)},[])
+  function selectConnection(){setSelectedId(null);setConnectionSelected(true)}
+  function positionConnection(offset:number):string|null {
+    const next=moveConnectingDoor(layoutProject,offset)
+    if(typeof next==='string'){setPlacementMessage(next);return next}
+    dispatch({type:'edit',update:()=>next})
+    setPlacementMessage('Connecting door position updated.')
+    return null
+  }
+  function chooseRoom(index:number) {setConnectionSelected(false);walkthrough.current?.exit();setRoomIndex(index);setSelectedId(null);setOpeningMessage('')}
   function loadDesign(project: Project) {
+    setConnectionSelected(false)
     setRoomIndex(0)
     dispatch({type:'load',project})
     setSelectedId(project.furniture[0]?.id ?? null)
@@ -483,6 +494,7 @@ function App() {
           </div>
           <div className="viewport-stage">
           <RoomScene
+            connectionSelected={connectionSelected} onConnectionSelect={selectConnection}
             layoutProject={layoutProject} activeRoomIndex={activeRoomIndex} onRoomSelect={chooseRoom}
             imageExporter={imageExporter}
             snapEnabled={snapEnabled} gridSize={gridSize}
@@ -496,7 +508,7 @@ function App() {
             lighting={lighting}
             furniture={furniture}
             selectedId={selectedId}
-            onSelect={setSelectedId}
+            onSelect={selectFurniture}
             onMove={moveFurniture}
             onFeedback={setPlacementMessage}
           />
@@ -514,6 +526,17 @@ function App() {
         <aside className="editor-panel furniture-panel" aria-label="Furniture and selection">
           <div className="panel-heading"><h2>Furniture</h2><p>Add an item, then make it yours.</p></div>
           <div className="panel-section">
+            {layoutProject.adjacent && <section className="wall-clearances" aria-label="Connecting door controls">
+              <button type="button" aria-pressed={connectionSelected} onClick={selectConnection}>Select connecting door</button>
+              {connectionSelected && <>
+                <FurnitureSlider itemId={CONNECTION_ID} label="Door position along shared wall" unit="m"
+                  value={layoutProject.adjacent.connection.offset}
+                  min={-(layoutProject.room.length/2-layoutProject.adjacent.connection.width/2-.1)}
+                  max={layoutProject.room.length/2-layoutProject.adjacent.connection.width/2-.1} step={.05}
+                  onSlide={positionConnection} onCommit={offset=>{dispatch({type:'end'});return positionConnection(offset)}} />
+                <p>Blue marks the selected door. Use the slider or type a position; positive values move towards the back wall. Door width stays 1 m.</p>
+              </>}
+            </section>}
         <div>
           <FurnitureCatalogue onAdd={addFurniture} />
           <h3 className="selection-heading">Selected furniture</h3>
@@ -521,7 +544,7 @@ function App() {
           <button type="button" className="counter" disabled={!selectedItem} onClick={deleteSelected}>Delete selected</button>
           <label>
             Selected furniture
-            <select value={selectedItem?.id ?? ''} onChange={(event) => setSelectedId(event.target.value || null)}>
+            <select value={selectedItem?.id ?? ''} onChange={(event) => selectFurniture(event.target.value || null)}>
               <option value="">None</option>
               {furniture.map((item, index) => <option key={item.id} value={item.id}>{furnitureCatalogue[item.kind].label} {index + 1}</option>)}
             </select>

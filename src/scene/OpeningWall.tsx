@@ -3,27 +3,29 @@ import { DoubleSide } from 'three'
 import { wallPieces } from '../lib/openings'
 import type { Opening } from '../lib/openings'
 
-type Props = { width: number; height: number; thickness: number; openings: Opening[]; wallColor: string }
-export default function OpeningWall({width,height,thickness,openings,wallColor}: Props) {
+type Props = { selectedOpeningId?: string; onOpeningSelect?: (id:string)=>void; width: number; height: number; thickness: number; openings: Opening[]; wallColor: string }
+export default function OpeningWall({selectedOpeningId,onOpeningSelect,width,height,thickness,openings,wallColor}: Props) {
   const frame = DOOR_FRAME
   return <group>
     {wallPieces(width,height,openings).map((p) => <mesh castShadow receiveShadow key={`${p.x},${p.y}`} position={[p.x,p.y,0]}>
       <boxGeometry args={[p.width,p.height,thickness]} />
       <meshStandardMaterial color={wallColor} />
     </mesh>)}
-    {openings.map(o => <group key={o.id} position={[o.offset,o.sillHeight,0]}>
+    {openings.map(o => <group key={o.id} position={[o.offset,o.sillHeight,0]} onClick={event=>{
+      if(onOpeningSelect){event.stopPropagation();onOpeningSelect(o.id)}
+    }}>
       {[-1,1].map(side => <mesh castShadow receiveShadow key={side} position={[side*(o.width-frame)/2,o.height/2,0]}>
         <boxGeometry args={[frame,o.height,thickness+0.02]} />
-        <meshStandardMaterial color="#eee9df" />
+        <meshStandardMaterial color={selectedOpeningId===o.id ? '#3b82f6' : '#eee9df'} />
       </mesh>)}
       <mesh castShadow receiveShadow position={[0,o.height-frame/2,0]}>
         <boxGeometry args={[o.width-2*frame,frame,thickness+0.02]} />
-        <meshStandardMaterial color="#eee9df" />
+        <meshStandardMaterial color={selectedOpeningId===o.id ? '#3b82f6' : '#eee9df'} />
       </mesh>
       {o.kind === 'window' ? <>
         <mesh castShadow receiveShadow position={[0,frame/2,0]}>
           <boxGeometry args={[o.width-2*frame,frame,thickness+0.02]} />
-          <meshStandardMaterial color="#eee9df" />
+          <meshStandardMaterial color={selectedOpeningId===o.id ? '#3b82f6' : '#eee9df'} />
         </mesh>
         <mesh position={[0,o.height/2,0]}>
           <planeGeometry args={[o.width-2*frame,o.height-2*frame]} />
@@ -33,7 +35,7 @@ export default function OpeningWall({width,height,thickness,openings,wallColor}:
         {/* Fixed open panel makes the doorway visible; animation comes later. */}
         <mesh castShadow receiveShadow position={[doorHinge(o).panelX,(o.height-frame)/2,0]}>
           <boxGeometry args={[o.width-2*frame,o.height-frame,DOOR_THICKNESS]} />
-          <meshStandardMaterial color="#98734f" />
+          <meshStandardMaterial color={selectedOpeningId===o.id ? '#3b82f6' : '#98734f'} />
         </mesh>
       </group>}
     </group>)}

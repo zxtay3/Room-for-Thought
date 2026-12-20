@@ -7,6 +7,8 @@ import type { Wall } from '../lib/walls'
 import type { Opening } from '../lib/openings'
 
 type RoomProps = {
+    selectedOpeningId?: string
+    onOpeningSelect?: (id:string)=>void
     width: number
     length: number
     height: number
@@ -18,7 +20,7 @@ type RoomProps = {
     finishes: Finishes
 }
 
-export default function Room({ width, length, height, omitWall, sharedWall, hideWalls = false, cutaway, openings, finishes }: RoomProps) {
+export default function Room({ selectedOpeningId, onOpeningSelect, width, length, height, omitWall, sharedWall, hideWalls = false, cutaway, openings, finishes }: RoomProps) {
     const wallThickness = WALL_THICKNESS
     const floorThickness = 0.1
     // In plan view the visible floor matches the interior placement bounds.
@@ -61,7 +63,7 @@ export default function Room({ width, length, height, omitWall, sharedWall, hide
                 const transform=wallTransform(wall,width,length)
                 return <group key={wall} position={[transform.x,0,transform.z]} rotation={[0,transform.rotation,0]}
                   visible={wall===sharedWall || !cutaway || (wall !== 'front' && wall !== 'right')}>
-                  <OpeningWall width={wallSpan(wall,width,length)+wallThickness*2} height={height}
+                  <OpeningWall selectedOpeningId={selectedOpeningId} onOpeningSelect={wall===sharedWall ? onOpeningSelect : undefined} width={wallSpan(wall,width,length)+wallThickness*2} height={height}
                     thickness={wallThickness} openings={openings.filter(o=>o.wall===wall)} wallColor={finishes.wallColor} />
                 </group>
               })}

@@ -1,3 +1,5 @@
+import { openingError } from './openings'
+import { hasBlockedDoor } from './doorClearance'
 import type { Project } from './projectStorage'
 import type { Opening } from './openings'
 import { WALL_THICKNESS } from './walls'
@@ -55,4 +57,16 @@ export function layoutWalkStep(x:number,z:number,dx:number,dz:number,project:Pro
     if(canStandInLayout(x,z+dz/steps,project))z+=dz/steps
   }
   return {x,z}
+}
+
+export function moveConnectingDoor(project:Project,offset:number):Project|string {
+  const a=project.adjacent
+  if(!a)return 'Add an adjacent room first.'
+  if(!Number.isFinite(offset))return 'Enter a valid door position.'
+  const connection={...a.connection,offset}
+  const openings=[...a.openings,connection]
+  const error=openingError(openings,a.width,project.room.height,project.room.length)
+  if(error)return error
+  if(hasBlockedDoor(a.furniture,openings,project.room.length,a.width))return 'This door position would overlap furniture in Room 2.'
+  return {...project,adjacent:{...a,connection}}
 }

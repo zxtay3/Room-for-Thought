@@ -29,16 +29,16 @@ const {defaultLighting} = await load('lighting')
 const {defaultFinishes} = await load('finishes')
 const item = {id:'table',kind:'table',x:0,z:0,rotation:0}
 const resized = {...item,dimensions:{width:2,depth:1,height:1}}
-const project = {version:9,room:{width:6,length:6,height:2.6},furniture:[resized],openings:[],finishes:defaultFinishes,lighting:defaultLighting}
+const project = {version:10,room:{width:6,length:6,height:2.6},furniture:[resized],openings:[],finishes:defaultFinishes,lighting:defaultLighting}
 
 test('custom sizes round-trip and legacy versions retain default sizes', () => {
   let text
   const storage = {setItem:(_,value)=>{text=value},getItem:()=>text}
   saveProject(storage,project)
   assert.deepEqual(loadProject(storage),project)
-  for (const version of [1,2,3,4,5,6,7,8]) {
+  for (const version of [1,2,3,4,5,6,7,8,9]) {
     const parsed=parseProject(JSON.stringify({...project,version,furniture:[item],table:item}))
-    assert.equal(parsed.version,9)
+    assert.equal(parsed.version,10)
     assert.equal(furnitureDimensions(parsed.furniture[0]).width,1.2)
   }
 })
@@ -322,4 +322,26 @@ test('malformed adjacent rooms and duplicate shared-wall openings are rejected',
   assert.throws(()=>parseProject(JSON.stringify({...twoRooms,adjacent:{...twoRooms.adjacent,openings:[{...door,wall:'left'}]}})))
   assert.throws(()=>parseProject(JSON.stringify({...twoRooms,adjacent:{...twoRooms.adjacent,connection:{...connectingDoor(),width:.4}}})))
   assert.throws(()=>parseProject(JSON.stringify({...twoRooms,adjacent:{...twoRooms.adjacent,furniture:[{...item,x:10}]}})))
+})
+
+const {moveConnectingDoor}=await load('adjacentRooms')
+test('connecting door movement updates traversal, saved position and undo',()=>{
+  const moved=moveConnectingDoor(twoRooms,.7)
+  assert.equal(typeof moved,'object')
+  const {rooms}=roomViews(moved)
+  const wallX=rooms[1].x-moved.adjacent.width/2-WALL_THICKNESS/2
+  assert(canStandInLayout(wallX,-.7,moved))
+  assert(!canStandInLayout(wallX,0,moved))
+  assert(layoutWalkStep(wallX-.8,-.7,1.6,0,moved).x>wallX+.7)
+  assert.equal(parseProject(JSON.stringify(moved)).adjacent.connection.offset,.7)
+  let state=createHistory(twoRooms)
+  state=historyReducer(state,{type:'edit',update:()=>moved})
+  state=historyReducer(state,{type:'undo'});assert.equal(state.present.adjacent.connection.offset,0)
+  state=historyReducer(state,{type:'redo'});assert.equal(state.present.adjacent.connection.offset,.7)
+})
+test('connecting door moves reject wall limits and furniture conflicts',()=>{
+  assert.equal(typeof moveConnectingDoor(twoRooms,10),'string')
+  assert.equal(typeof moveConnectingDoor(twoRooms,NaN),'string')
+  const blocked={...twoRooms,adjacent:{...twoRooms.adjacent,furniture:[{...blockingChair,x:-1.1,z:-.6}]}}
+  assert.equal(typeof moveConnectingDoor(blocked,.7),'string')
 })
