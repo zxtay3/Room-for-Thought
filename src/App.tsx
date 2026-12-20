@@ -458,7 +458,7 @@ function App() {
           </div>
           <div className="viewport-footer">
             <p>{walking ? 'WASD / arrows to walk · Mouse to look · Esc releases mouse · Overview returns to editing' : floorPlan ? 'Drag furniture to move · Drag empty floor to pan · Scroll to zoom · Esc cancels dragging' : 'Drag furniture to move · Drag the room to orbit · Scroll to zoom · Esc to cancel'}</p>
-            {openings.some(o=>o.kind==='door') && <p>Amber area: keep clear for the door’s 60° swing.</p>}
+            {openings.some(o=>o.kind==='door') && <p>Outlined blue area: keep clear for the door’s full 90° swing.</p>}
             {hasBlockedDoor(furniture,openings,roomLength) && <p role="alert">Furniture blocks a door swing (red area). Move or resize the blocking items. This design can still be saved.</p>}
             {exportMessage && <p role="status">{exportMessage}</p>}
             {walkStatus.message && <p role="status">{walkStatus.message}</p>}

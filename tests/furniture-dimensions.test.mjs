@@ -173,3 +173,22 @@ test('blocked legacy layouts remain loadable and saveable for repair',()=>{
   saveProject({setItem:(_,value)=>{text=value}},loaded)
   assert.deepEqual(parseProject(text),loaded)
 })
+
+
+test('full 90-degree sweep protects the previously unreserved space near the open panel',()=>{
+  assert.equal(DOOR_ANGLE,Math.PI/2)
+  const nearOpenPanel={...blockingChair,x:-.52,z:-1.4}
+  assert(doorBlocksFurniture(nearOpenPanel,door,4))
+  assert(!validPlacement(nearOpenPanel,[nearOpenPanel],4,4,[door]))
+  assert(!doorBlocksFurniture({...nearOpenPanel,x:-.9},door,4))
+})
+const {clearanceColours}=await load('clearanceColours')
+test('guide colours adapt to light and dark floors while keeping conflict colours distinct',()=>{
+  for(const floor of ['#ffffff','#c2ad8d','#000000','#123456']){
+    const clear=clearanceColours(floor,false),blocked=clearanceColours(floor,true)
+    assert.notEqual(clear.fill,blocked.fill)
+    assert.equal(clear.outline,blocked.outline)
+  }
+  assert.equal(clearanceColours('#ffffff',false).outline,'#111111')
+  assert.equal(clearanceColours('#000000',false).outline,'#ffffff')
+})

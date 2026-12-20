@@ -4,12 +4,12 @@ import type { Opening } from './openings'
 export const DOOR_FRAME = 0.05
 export const WALL_THICKNESS = 0.15
 export const DOOR_THICKNESS = 0.04
-export const DOOR_ANGLE = Math.PI / 3
+export const DOOR_ANGLE = Math.PI / 2
 export type FloorPoint = [number,number]
 const cross = (a:FloorPoint,b:FloorPoint,c:FloorPoint) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
 
-// Convex envelope of the actual panel swept from closed to its displayed 60° angle.
-// Samples every 2°; the same polygon is used for drawing and collision checks.
+// Convex envelope of the actual panel swept from closed to its displayed 90° angle.
+// Samples every 3°; the same polygon is used for drawing and collision checks.
 export function doorSwingPolygon(door:Opening,length:number): FloorPoint[] {
   const hingeX=door.offset-door.width/2+DOOR_FRAME, hingeZ=-(length+WALL_THICKNESS)/2
   const points:FloorPoint[]=[]

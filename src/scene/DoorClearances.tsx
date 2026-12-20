@@ -1,8 +1,10 @@
+import { Line } from '@react-three/drei'
+import { clearanceColours } from '../lib/clearanceColours'
 import { DoubleSide } from 'three'
 import { doorSwingPolygon, doorBlocksFurniture } from '../lib/doorClearance'
 import type { Opening } from '../lib/openings'
 import type { FurnitureItem } from '../lib/furniture'
-export default function DoorClearances({openings,length,furniture}:{openings:Opening[];length:number;furniture:FurnitureItem[]}) {
+export default function DoorClearances({openings,length,furniture,floorColour}:{floorColour:string;openings:Opening[];length:number;furniture:FurnitureItem[]}) {
   return <group>{openings.filter(o=>o.kind==='door').map(door=>{
     // Clip the guide at the interior wall face; furniture cannot enter the wall.
     const source=doorSwingPolygon(door,length),polygon:[number,number][]=[]
@@ -14,9 +16,15 @@ export default function DoorClearances({openings,length,furniture}:{openings:Ope
     const points:number[]=[]
     for(let i=1;i<polygon.length-1;i++)for(const p of [polygon[0],polygon[i],polygon[i+1]])points.push(p[0],.02,p[1])
     const blocked=furniture.some(item=>doorBlocksFurniture(item,door,length))
-    return <mesh key={door.id} raycast={()=>{}}>
+    const colours=clearanceColours(floorColour,blocked)
+    const outline = [...polygon,polygon[0]].filter(Boolean).map(p => [p[0],.025,p[1]] as [number,number,number])
+    return <group key={door.id}>
+      <mesh raycast={()=>{}}>
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[new Float32Array(points),3]} /></bufferGeometry>
-      <meshBasicMaterial color={blocked?'#dc2626':'#d89413'} transparent opacity={.28} side={DoubleSide} depthWrite={false} />
-    </mesh>
+      <meshBasicMaterial color={colours.fill} toneMapped={false} transparent opacity={.48} side={DoubleSide} depthWrite={false} />
+      </mesh>
+      {outline.length > 1 && <Line points={outline} color={colours.outline} lineWidth={3}
+        toneMapped={false} depthWrite={false} raycast={()=>{}} />}
+    </group>
   })}</group>
 }
