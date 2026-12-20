@@ -1,3 +1,6 @@
+import FurnitureSlider from './components/FurnitureSlider'
+import { numericFurnitureEdit } from './lib/numericEdit'
+import type { FurnitureField } from './lib/numericEdit'
 import { wallMeasurements, formatClearance } from './lib/measurements'
 import type { WalkthroughActions, WalkthroughStatus } from './scene/Walkthrough'
 import FurnitureCatalogue from './components/FurnitureCatalogue'
@@ -150,6 +153,16 @@ function App() {
     setFurniture((previous) => [...previous, item])
     setSelectedId(item.id)
     setPlacementMessage(`${furnitureCatalogue[kind].label} added in a free position.`)
+  }
+
+  function commitNumeric(field: FurnitureField, value: number): string | null {
+    if (!selectedItem) return 'Select furniture first.'
+    const next = numericFurnitureEdit(selectedItem,field,value,furniture,roomWidth,roomLength)
+    if (typeof next === 'string') return next
+    dispatch({type:'end'})
+    setFurniture(previous => previous.map(item => item.id === next.id ? next : item))
+    setPlacementMessage('Exact furniture value applied.')
+    return null
   }
 
   function resizeSelected(axis: keyof FurnitureDimensions, value: number) {
@@ -449,11 +462,9 @@ function App() {
               {(['width','depth','height'] as const).map(axis => {
                 const [min,max] = dimensionLimits[selectedItem.kind as 'table' | 'chair'][axis]
                 const value = furnitureDimensions(selectedItem)[axis]
-                return <label key={axis}>
-                  {axis[0].toUpperCase()+axis.slice(1)}: {value.toFixed(2)} m
-                  <input type="range" min={min} max={max} step="0.05" value={value}
-                    onChange={event => resizeSelected(axis,Number(event.target.value))} />
-                </label>
+                return <FurnitureSlider key={axis} itemId={selectedItem.id}
+                  label={axis[0].toUpperCase()+axis.slice(1)} unit="m" value={value} min={min} max={max} step={0.05}
+                  onSlide={next => resizeSelected(axis,next)} onCommit={next => commitNumeric(axis,next)} />
               })}
             </fieldset> : <p>The leather dining chair uses its fixed source-model dimensions.</p>}
             <section className="wall-clearances" aria-label="Distances to walls">
@@ -463,23 +474,15 @@ function App() {
               </div>)}</dl>
               <p>From the rotated footprint to each wall. Floor-plan labels follow the drag preview; these values show the placed item.</p>
             </section>
-            <label>
-              Position X: {selectedItem.x.toFixed(1)} m
-              <input type="range" min={-bounds.maxX} max={bounds.maxX} step="any"
-                disabled={bounds.maxX === 0} value={selectedItem.x}
-                onChange={(event) => updateSelected({ x: Number(event.target.value) })} />
-            </label>
-            <label>
-              Position Z: {selectedItem.z.toFixed(1)} m
-              <input type="range" min={-bounds.maxZ} max={bounds.maxZ} step="any"
-                disabled={bounds.maxZ === 0} value={selectedItem.z}
-                onChange={(event) => updateSelected({ z: Number(event.target.value) })} />
-            </label>
-            <label>
-              Rotation: {selectedItem.rotation}°
-              <input type="range" min="0" max="360" step="15" value={selectedItem.rotation}
-                onChange={(event) => updateSelected({ rotation: Number(event.target.value) })} />
-            </label>
+            <FurnitureSlider itemId={selectedItem.id} label="Position X" unit="m" value={selectedItem.x}
+              min={-bounds.maxX} max={bounds.maxX} step="any" disabled={bounds.maxX === 0}
+              onSlide={x => updateSelected({x})} onCommit={x => commitNumeric('x',x)} />
+            <FurnitureSlider itemId={selectedItem.id} label="Position Z" unit="m" value={selectedItem.z}
+              min={-bounds.maxZ} max={bounds.maxZ} step="any" disabled={bounds.maxZ === 0}
+              onSlide={z => updateSelected({z})} onCommit={z => commitNumeric('z',z)} />
+            <FurnitureSlider itemId={selectedItem.id} label="Rotation" unit="degrees" value={selectedItem.rotation}
+              min={0} max={360} step={15} onSlide={rotation => updateSelected({rotation})}
+              onCommit={rotation => commitNumeric('rotation',rotation)} />
           </div>
         ) : <p>Select furniture to move or rotate it.</p>}
           </div>

@@ -87,3 +87,41 @@ test('a grouped resize makes one undo step and restores dimensions on redo', () 
   state=historyReducer(state,{type:'redo'})
   assert.deepEqual(state.present.furniture[0].dimensions,resized.dimensions)
 })
+
+const {parseNumericDraft,numericFurnitureEdit} = await load('numericEdit')
+test('numeric drafts accept decimals and reject incomplete, nonfinite and out-of-range input', () => {
+  assert.equal(parseNumericDraft('1.37',.3,3),1.37)
+  assert.equal(parseNumericDraft(' -.25 ',-2,2),-.25)
+  assert.equal(parseNumericDraft('1.',0,3),1)
+  for (const text of ['', ' ', '-', '.', 'NaN', 'Infinity', '1e3', '0x10', '1,3', '4']) {
+    assert.equal(typeof parseNumericDraft(text,0,3),'string')
+  }
+})
+
+test('exact edits preserve fractional values and reject invalid placement without clamping', () => {
+  const edit=numericFurnitureEdit(item,'width',1.37,[item],4,4)
+  assert.equal(edit.dimensions.width,1.37)
+  const moved=numericFurnitureEdit(item,'x',-.6372,[item],4,4)
+  assert.equal(moved.x,-.6372)
+  assert.equal(numericFurnitureEdit(item,'rotation',22.5,[item],4,4).rotation,22.5)
+  assert.equal(typeof numericFurnitureEdit(item,'x',2,[item],4,4),'string')
+  const edge={...item,x:1.4}
+  assert.equal(typeof numericFurnitureEdit(edge,'rotation',45,[edge],4,4),'string')
+  assert.equal(typeof numericFurnitureEdit(item,'rotation',361,[item],4,4),'string')
+  assert.equal(typeof numericFurnitureEdit(item,'width',Infinity,[item],4,4),'string')
+  const other={id:'other',kind:'chair',x:1.2,z:0,rotation:0}
+  assert.equal(typeof numericFurnitureEdit(item,'width',2,[item,other],4,4),'string')
+})
+
+test('one exact edit produces one history step; identical blur resubmission creates none', () => {
+  const changed=numericFurnitureEdit(item,'width',1.37,[item],4,4)
+  let state=createHistory({...project,furniture:[item]})
+  const apply={type:'edit',update:p=>({...p,furniture:[changed]})}
+  state=historyReducer(state,apply)
+  state=historyReducer(state,apply)
+  assert.equal(state.past.length,1)
+  state=historyReducer(state,{type:'undo'})
+  assert.equal(furnitureDimensions(state.present.furniture[0]).width,1.2)
+  state=historyReducer(state,{type:'redo'})
+  assert.equal(furnitureDimensions(state.present.furniture[0]).width,1.37)
+})

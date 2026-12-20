@@ -63,6 +63,8 @@ Snapping rounds the furniture footprint centre on X/Z before collision checks. I
 
 Wall clearances measure the rotated rectangular footprint against the room’s left, right, back, and front boundaries, including openings. They do not measure gaps to other furniture or detailed model surfaces. All four lines appear for a selected item in Floor plan; the side panel shows placed-item values in any view. Negative preview values indicate an item outside the room.
 
+Exact numeric inputs sit beside the furniture dimension, position, and rotation sliders. Enter or leaving a field validates and applies one undoable edit; Escape cancels. Invalid numbers, unsupported sizes, overlaps, and wall crossings leave the item unchanged. Numeric entries are not rounded to slider steps or the snapping grid.
+
 Dimension sliders resize the selected basic table or chair around its existing centre. Resizes that overlap furniture or cross the room boundary are rejected. Chair seat height scales with total height. Duplicates retain custom dimensions; older saves use the catalogue defaults.
 
 ## Saving designs
