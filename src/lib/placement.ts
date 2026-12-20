@@ -8,6 +8,6 @@ export function validPlacement(item: FurnitureItem, furniture: FurnitureItem[], 
   if (![item.x, item.z, item.rotation].every(Number.isFinite)) return false
   const b = furnitureBounds(width, length, item.rotation, item.kind, furnitureDimensions(item))
   return b.fits && Math.abs(item.x) <= b.maxX + 1e-9 && Math.abs(item.z) <= b.maxZ + 1e-9
-    && !blocksDoor(item,openings,length)
+    && !blocksDoor(item,openings,length,width)
     && furniture.every(other => other.id === item.id || !overlaps(item, other))
 }

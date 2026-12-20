@@ -52,7 +52,7 @@ export function findFreeFurniture(width: number, length: number, items: Furnitur
     const zs = coordinates(bounds.maxZ)
     for (const z of zs) for (const x of xs) {
       const candidate: FurnitureItem = { id, kind, x, z, rotation }
-      if (!blocksDoor(candidate,openings,length) && items.every((other) => !overlaps(candidate, other))) return candidate
+      if (!blocksDoor(candidate,openings,length,width) && items.every((other) => !overlaps(candidate, other))) return candidate
     }
   }
   return null
@@ -70,7 +70,7 @@ export function findDuplicatePosition(width: number, length: number, items: Furn
   positions.sort((a,b) => distance(a)-distance(b))
   for (const position of positions) {
     const candidate = {...source,...position,id}
-    if (!blocksDoor(candidate,openings,length) && items.every(other => !overlaps(candidate,other))) return candidate
+    if (!blocksDoor(candidate,openings,length,width) && items.every(other => !overlaps(candidate,other))) return candidate
   }
   return null
 }

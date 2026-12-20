@@ -23,7 +23,7 @@ export function numericFurnitureEdit(item: FurnitureItem, field: FurnitureField,
     if (field === 'rotation' && (value < 0 || value > 360)) return 'Rotation must be between 0 and 360 degrees.'
     next = {...item,[field]:value}
   }
-  if (blocksDoor(next,openings,length)) return 'This would block the door.'
+  if (blocksDoor(next,openings,length,width)) return 'This would block the door.'
   if (!validPlacement(next,items,width,length)) return 'That value would cross a wall or overlap furniture.'
   return next
 }

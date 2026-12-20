@@ -90,7 +90,7 @@ export default function DraggableFurniture({openings,cleanRender,showMeasurement
       drag.candidate={item,valid:validPlacement(item,furniture,width,length,openings)}
       setPreview(drag.candidate)
       canvas.style.cursor='grabbing'
-      onFeedback(drag.candidate.valid ? 'Valid placement — release to place. Escape cancels.' : blocksDoor(item,openings,length) ? 'This would block the door.' : 'Invalid placement — outside the room or overlapping furniture.')
+      onFeedback(drag.candidate.valid ? 'Valid placement — release to place. Escape cancels.' : blocksDoor(item,openings,length,width) ? 'This would block the door.' : 'Invalid placement — outside the room or overlapping furniture.')
     }
     function up(event: PointerEvent) {
       if (!drag || drag.pointerId !== event.pointerId) return

@@ -29,16 +29,16 @@ const {defaultLighting} = await load('lighting')
 const {defaultFinishes} = await load('finishes')
 const item = {id:'table',kind:'table',x:0,z:0,rotation:0}
 const resized = {...item,dimensions:{width:2,depth:1,height:1}}
-const project = {version:7,room:{width:6,length:6,height:2.6},furniture:[resized],openings:[],finishes:defaultFinishes,lighting:defaultLighting}
+const project = {version:8,room:{width:6,length:6,height:2.6},furniture:[resized],openings:[],finishes:defaultFinishes,lighting:defaultLighting}
 
 test('custom sizes round-trip and legacy versions retain default sizes', () => {
   let text
   const storage = {setItem:(_,value)=>{text=value},getItem:()=>text}
   saveProject(storage,project)
   assert.deepEqual(loadProject(storage),project)
-  for (const version of [1,2,3,4,5,6]) {
+  for (const version of [1,2,3,4,5,6,7]) {
     const parsed=parseProject(JSON.stringify({...project,version,furniture:[item],table:item}))
-    assert.equal(parsed.version,7)
+    assert.equal(parsed.version,8)
     assert.equal(furnitureDimensions(parsed.furniture[0]).width,1.2)
   }
 })
@@ -225,4 +225,47 @@ test('hinge selection is one undo step with redo restoring the right swing',()=>
   assert.equal(state.past.length,1)
   state=historyReducer(state,{type:'undo'});assert.equal(state.present.openings[0].hingeSide,'left')
   state=historyReducer(state,{type:'redo'});assert.equal(state.present.openings[0].hingeSide,'right')
+})
+
+const {WALLS,wallPoint,wallTransform,wallSpan}=await load('walls')
+const {openingError}=await load('openings')
+test('all four walls transform both hinges inward and detect furniture in non-square rooms',()=>{
+  const width=6,length=4
+  for(const wall of WALLS)for(const hingeSide of ['left','right']){
+    const opening={...door,wall,hingeSide}
+    const localX=hingeSide==='right' ? .1 : -.1
+    const [x,z]=wallPoint(wall,width,length,localX,.475)
+    const item={...blockingChair,x,z,rotation:((wallTransform(wall,width,length).rotation*180/Math.PI)%360+360)%360}
+    assert(doorBlocksFurniture(item,opening,length,width),`${wall} ${hingeSide} misses blocker`)
+    assert(!validPlacement(item,[item],width,length,[opening]))
+    assert(!doorBlocksFurniture({...item,x:0,z:0},opening,length,width))
+    const h=doorHinge(opening)
+    const panelX=h.pivotX+Math.cos(h.rotation)*h.panelX
+    const panelZ=-Math.sin(h.rotation)*h.panelX
+    const p=wallPoint(wall,width,length,panelX,panelZ)
+    assert(Math.abs(p[0])<width/2&&Math.abs(p[1])<length/2)
+  }
+})
+test('opening limits use the chosen wall length and overlap checks are wall-specific',()=>{
+  assert.equal(wallSpan('left',6,3),3)
+  assert.equal(wallSpan('front',6,3),6)
+  const wide={...door,width:4}
+  assert.equal(openingError([wide],6,2.6,3),null)
+  assert(openingError([{...wide,wall:'left'}],6,2.6,3))
+  assert.equal(openingError([door,{...door,id:'second',wall:'front'}],6,2.6,3),null)
+  assert(openingError([door,{...door,id:'second'}],6,2.6,3))
+  assert(openingError([{...door,wall:'ceiling'}],6,2.6,3))
+})
+test('multi-wall designs round-trip and wall changes undo and redo',()=>{
+  const openings=WALLS.map((wall,i)=>({...door,id:'door'+i,wall,hingeSide:i%2?'right':'left'}))
+  const layout={...project,furniture:[],openings}
+  assert.deepEqual(parseProject(JSON.stringify(layout)),layout)
+  const withWindows={...layout,openings:WALLS.map((wall,i)=>({...door,id:'window'+i,kind:'window',wall,sillHeight:.8,height:1}))}
+  assert.deepEqual(parseProject(JSON.stringify(withWindows)),withWindows)
+  let state=createHistory({...project,openings:[door]})
+  state=historyReducer(state,{type:'edit',update:p=>({...p,openings:[{...door,wall:'right'}]})})
+  assert.equal(state.past.length,1)
+  state=historyReducer(state,{type:'undo'});assert.equal(state.present.openings[0].wall,'back')
+  state=historyReducer(state,{type:'redo'});assert.equal(state.present.openings[0].wall,'right')
+  assert.throws(()=>parseProject(JSON.stringify({...layout,room:{width:6,length:2,height:2.6},openings:[{...door,wall:'left',width:3}]})))
 })

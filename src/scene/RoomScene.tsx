@@ -61,7 +61,7 @@ export default function RoomScene({
                 />
 
                 {snapEnabled && !walking && !capturing && <FloorGrid width={width} length={length} spacing={gridSize} />}
-                {!walking && !capturing && <DoorClearances floorColour={finishes.floorColor} openings={openings} length={length} furniture={furniture} />}
+                {!walking && !capturing && <DoorClearances width={width} floorColour={finishes.floorColor} openings={openings} length={length} furniture={furniture} />}
                 <DraggableFurniture openings={openings} cleanRender={capturing} showMeasurements={floorPlan && !walking && !capturing} snapEnabled={snapEnabled} gridSize={gridSize} enabled={!walking && !capturing} furniture={furniture} width={width} length={length}
                     revision={JSON.stringify({height,openings,finishes})} selectedId={capturing ? null : selectedId}
                     onSelect={onSelect} onMove={onMove} onFeedback={onFeedback} />

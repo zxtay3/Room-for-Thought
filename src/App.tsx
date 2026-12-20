@@ -1,3 +1,5 @@
+import { WALLS, wallSpan } from './lib/walls'
+import type { Wall } from './lib/walls'
 import { blocksDoor, hasBlockedDoor } from './lib/doorClearance'
 import type { ImageExportActions } from './scene/ImageExporter'
 import { downloadPng } from './lib/imageExport'
@@ -27,7 +29,7 @@ import './App.css'
 const initialFurniture: FurnitureItem[] = [{ id: 'table-1', kind: 'table', x: 0, z: 0, rotation: 0 }]
 
 const initialProject: Project = {
-  version: 7, lighting:{...defaultLighting}, room: {width:4,length:3,height:2.6}, furniture:initialFurniture,
+  version: 8, lighting:{...defaultLighting}, room: {width:4,length:3,height:2.6}, furniture:initialFurniture,
   openings:[], finishes:{...defaultFinishes},
 }
 
@@ -79,6 +81,7 @@ function App() {
     theme.finishes.wallColor === finishes.wallColor
     && theme.finishes.floorColor === finishes.floorColor
     && theme.finishes.floorRoughness === finishes.floorRoughness)?.[0]
+  const [openingWall,setOpeningWall] = useState<Wall>('back')
   const [openingMessage, setOpeningMessage] = useState('')
   const imageExporter = useRef<ImageExportActions>(null)
   const [exporting,setExporting] = useState(false)
@@ -103,7 +106,7 @@ function App() {
   const floorArea = roomWidth * roomLength
 
   function updateLayout(width: number, length: number) {
-    const error = openingError(openings, width, roomHeight)
+    const error = openingError(openings, width, roomHeight, length)
     if (error) { setPlacementMessage(error); return }
     const limits = furniture.map((item) => furnitureBounds(width, length, item.rotation, item.kind, furnitureDimensions(item)))
     if (limits.some((limit) => !limit.fits)) {
@@ -119,7 +122,7 @@ function App() {
       setPlacementMessage('That room size would push furniture together. Move the furniture first.')
       return
     }
-    if (hasBlockedDoor(proposed,openings,length)) {setPlacementMessage('That room size would block the door.');return}
+    if (hasBlockedDoor(proposed,openings,length,width)) {setPlacementMessage('That room size would block the door.');return}
     edit(project => ({...project,room:{...project.room,width,length},furniture:proposed}))
     setPlacementMessage('')
   }
@@ -147,7 +150,7 @@ function App() {
       setPlacementMessage('That position or rotation overlaps another item.')
       return
     }
-    if (blocksDoor(next,openings,roomLength)) {setPlacementMessage('This would block the door.');return}
+    if (blocksDoor(next,openings,roomLength,roomWidth)) {setPlacementMessage('This would block the door.');return}
     setFurniture((previous) => previous.map((item) => item.id === next.id ? next : item))
     setPlacementMessage('')
   }
@@ -192,7 +195,7 @@ function App() {
     if (!validDimensions(selectedItem.kind,dimensions)) return
     const next = {...selectedItem,dimensions}
     if (!validPlacement(next,furniture,roomWidth,roomLength,openings)) {
-      setPlacementMessage(blocksDoor(next,openings,roomLength) ? 'This would block the door.' : 'That size would cross a wall or overlap furniture. Move the item or enlarge the room first.')
+      setPlacementMessage(blocksDoor(next,openings,roomLength,roomWidth) ? 'This would block the door.' : 'That size would cross a wall or overlap furniture. Move the item or enlarge the room first.')
       return
     }
     setFurniture(previous => previous.map(item => item.id === next.id ? next : item))
@@ -218,24 +221,23 @@ function App() {
   }
 
   function updateOpenings(next: Opening[]) {
-    const error = openingError(next, roomWidth, roomHeight)
+    const error = openingError(next, roomWidth, roomHeight, roomLength)
     if (error) { setOpeningMessage(error); return }
-    if (hasBlockedDoor(furniture,next,roomLength)) {setOpeningMessage('This door swing would overlap furniture. Move the furniture first.');return}
+    if (hasBlockedDoor(furniture,next,roomLength,roomWidth)) {setOpeningMessage('This door swing would overlap furniture. Move the furniture first.');return}
     setOpenings(next)
     setOpeningMessage('')
   }
 
   function addOpening(kind: Opening['kind']) {
-    if (openings.some(o => o.kind === kind)) return
-    const base = { id: crypto.randomUUID(), kind, wall: 'back' as const,
+    const base = { id: crypto.randomUUID(), kind, wall: openingWall,
       ...(kind === 'door' ? {hingeSide:'left' as const} : {}),
       width: kind === 'door' ? 0.9 : 1.2,
       height: kind === 'door' ? 2.1 : 1,
       sillHeight: kind === 'door' ? 0 : 0.9 }
-    for (let i=0; i<=Math.ceil(roomWidth*10); i++) {
+    for (let i=0; i<=Math.ceil(wallSpan(openingWall,roomWidth,roomLength)*10); i++) {
       for (const sign of [1,-1]) {
         const candidate = {...base, offset: sign*i/10}
-        if (!openingError([...openings,candidate],roomWidth,roomHeight) && !hasBlockedDoor(furniture,[...openings,candidate],roomLength)) {
+        if (!openingError([...openings,candidate],roomWidth,roomHeight,roomLength) && !hasBlockedDoor(furniture,[...openings,candidate],roomLength,roomWidth)) {
           updateOpenings([...openings,candidate]); return
         }
       }
@@ -299,7 +301,7 @@ function App() {
             value={roomHeight}
             onChange={(event) => {
               const height = Number(event.target.value)
-              const error = openingError(openings, roomWidth, height)
+              const error = openingError(openings, roomWidth, height, roomLength)
               if (error) { setPlacementMessage(error); return }
               setRoomHeight(height)
               setPlacementMessage('')
@@ -349,12 +351,20 @@ function App() {
           </div></details>
           <details><summary>Doors &amp; windows</summary><div className="panel-section">
         <fieldset>
-          <legend>Back-wall openings</legend>
-          <button type="button" disabled={openings.some(o => o.kind === 'door')} onClick={() => addOpening('door')}>Add door</button>
-          <button type="button" disabled={openings.some(o => o.kind === 'window')} onClick={() => addOpening('window')}>Add window</button>
-          <p>Dimensions are in metres. Doors open inward to 90°. Hinge sides are named as seen from inside the room facing the back wall. Furniture must stay outside the swing area.</p>
+          <legend>Wall openings</legend>
+          <label>Add to wall<select value={openingWall} onChange={event=>setOpeningWall(event.target.value as Wall)}>
+            {WALLS.map(wall=><option key={wall} value={wall}>{wall[0].toUpperCase()+wall.slice(1)}</option>)}
+          </select></label>
+          <button type="button" onClick={() => addOpening('door')}>Add door</button>
+          <button type="button" onClick={() => addOpening('window')}>Add window</button>
+          <p>Dimensions are in metres. Doors open inward to 90°. Hinge sides are named as seen from inside the room facing the selected wall. Furniture must stay outside the swing area.</p>
           {openings.map(o => <fieldset key={o.id}>
-            <legend>{o.kind === 'door' ? 'Door' : 'Window'}</legend>
+            <legend>{o.kind === 'door' ? 'Door' : 'Window'} — {o.wall} wall</legend>
+            <label>Wall<select value={o.wall} onChange={event=>{
+              const wall=event.target.value as Wall
+              dispatch({type:'end'})
+              updateOpenings(openings.map(item=>item.id===o.id ? {...item,wall} : item))
+            }}>{WALLS.map(wall=><option key={wall} value={wall}>{wall[0].toUpperCase()+wall.slice(1)}</option>)}</select></label>
             {o.kind === 'door' && <label>Hinge side
               <select value={o.hingeSide ?? 'left'} onChange={event => {
                 const hingeSide = event.target.value as 'left' | 'right'
@@ -367,8 +377,8 @@ function App() {
             {(['offset','width','height','sillHeight'] as const).filter(key => o.kind !== 'door' || key !== 'sillHeight').map(key => (
               <label key={key} style={{display:'block'}}>
                 {{offset:'Position from wall centre',width:'Opening width',height:'Opening height',sillHeight:'Height above floor'}[key]}: {o[key].toFixed(2)} m
-                <input type="range" min={key === 'offset' ? -roomWidth/2 : key === 'sillHeight' ? 0 : 0.4}
-                  max={key === 'offset' ? roomWidth/2 : key === 'width' ? roomWidth : roomHeight}
+                <input type="range" min={key === 'offset' ? -wallSpan(o.wall,roomWidth,roomLength)/2 : key === 'sillHeight' ? 0 : 0.4}
+                  max={key === 'offset' ? wallSpan(o.wall,roomWidth,roomLength)/2 : key === 'width' ? wallSpan(o.wall,roomWidth,roomLength) : roomHeight}
                   step="0.05" value={o[key]}
                   onChange={event => updateOpenings(openings.map(item => item.id === o.id ? {...item,[key]:Number(event.target.value)} : item))} />
               </label>
@@ -469,7 +479,7 @@ function App() {
           <div className="viewport-footer">
             <p>{walking ? 'WASD / arrows to walk · Mouse to look · Esc releases mouse · Overview returns to editing' : floorPlan ? 'Drag furniture to move · Drag empty floor to pan · Scroll to zoom · Esc cancels dragging' : 'Drag furniture to move · Drag the room to orbit · Scroll to zoom · Esc to cancel'}</p>
             {openings.some(o=>o.kind==='door') && <p>Outlined blue area: keep clear for the door’s full 90° swing.</p>}
-            {hasBlockedDoor(furniture,openings,roomLength) && <p role="alert">Furniture blocks a door swing (red area). Move or resize the blocking items. This design can still be saved.</p>}
+            {hasBlockedDoor(furniture,openings,roomLength,roomWidth) && <p role="alert">Furniture blocks a door swing (red area). Move or resize the blocking items. This design can still be saved.</p>}
             {exportMessage && <p role="status">{exportMessage}</p>}
             {walkStatus.message && <p role="status">{walkStatus.message}</p>}
             <p className="placement-status" role="status">{placementMessage || 'Green footprint: valid placement. Red footprint: blocked.'}</p>

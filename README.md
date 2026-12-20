@@ -7,7 +7,7 @@ Imagine your space, then step inside. Room for Thought is a personal 3D room-pla
 - Adjustable rectangular room dimensions and cutaway walls.
 - Left/right door hinge selection, saved per door and undoable; the panel and swing guide mirror together. Older doors default to a left hinge.
 - Door swing clearance guides and placement checks for the fixed inward 90° swing; existing blocked designs load with a warning.
-- Door and window openings with size and position controls.
+- Multiple doors and windows on any of the four walls, with wall, size, and position controls.
 - A furniture catalogue with a table, a basic chair, and a textured leather dining chair.
 - Per-item width, depth, and height controls for basic tables and chairs, with collision checks, saving, and undo. Leather dining chairs retain their source-model size.
 - Furniture selection, dragging, rotation, duplication, and deletion.
@@ -74,7 +74,9 @@ Dimension sliders resize the selected basic table or chair around its existing c
 
 Choose **Export image** above the room in Overview or Floor plan. The PNG uses the current camera, cutaway setting, lighting, and canvas resolution. It captures placed furniture with its normal materials, excluding selection highlights, drag previews, measurement overlays, grid guides, and editor controls. Floor-plan boundary outlines remain visible. Your selection, grid preference, design data, and undo history are preserved. Export is disabled in walkthrough. This downloads a picture; use JSON saving to keep an editable design.
 
-Hinge sides are named from inside the room facing the back wall. A hinge change is rejected if its new swing would overlap furniture.
+Use **Add to wall** before adding an opening, or its **Wall** selector to relocate it. Positions are measured along that wall; front/back use room width and left/right use room length. Invalid wall changes are rejected. Opening overlap checks apply within each wall; door swings are checked against furniture in room coordinates. Older files retain their back-wall openings.
+
+Hinge sides are named from inside the room facing the selected wall. A hinge change is rejected if its new swing would overlap furniture.
 
 Door clearance uses a polygon sampled from the door panel’s closed-to-90° sweep, including panel thickness. Blue shading marks the reserved area; red/pink indicates placed furniture blocking it. Guide colours adapt to the floor brightness, with a contrasting outline. Moving, resizing, rotating, adding, or duplicating furniture checks the area, as do door and room-dimension edits. Old designs remain loadable and saveable with warnings so conflicts can be repaired. The guide is an approximate footprint check, not a building-code or accessibility assessment. PNG export omits these guides.
 

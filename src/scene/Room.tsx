@@ -1,3 +1,4 @@
+import { WALLS, wallSpan, wallTransform } from '../lib/walls'
 import { WALL_THICKNESS } from '../lib/doorClearance'
 import type { Finishes } from '../lib/finishes'
 import '@react-three/fiber'
@@ -50,34 +51,14 @@ export default function Room({ width, length, height, hideWalls = false, cutaway
             </group>}
 
             <group visible={!hideWalls}>
-            <group position={[0, 0, -(length + wallThickness) / 2]}>
-                <OpeningWall width={width + wallThickness * 2} height={height}
-                    thickness={wallThickness} openings={openings} wallColor={finishes.wallColor} />
-            </group>
-
-            {/* Front wall */}
-            <mesh
-                visible={!cutaway}
-                position={[0, height / 2, (length + wallThickness) / 2]}>
-                <boxGeometry
-                    args={[width + wallThickness * 2, height, wallThickness]}
-                />
-                <meshStandardMaterial color={finishes.wallColor} />
-            </mesh>
-
-            {/* Left wall */}
-            <mesh castShadow receiveShadow position={[-(width + wallThickness) / 2, height / 2, 0]}>
-                <boxGeometry args={[wallThickness, height, length + wallThickness * 2]} />
-                <meshStandardMaterial color={finishes.wallColor} />
-            </mesh>
-
-            {/* Right wall */}
-            <mesh
-                visible={!cutaway}
-                position={[(width + wallThickness) / 2, height / 2, 0]}>
-                <boxGeometry args={[wallThickness, height, length + wallThickness * 2]} />
-                <meshStandardMaterial color={finishes.wallColor} />
-            </mesh>
+              {WALLS.map(wall => {
+                const transform=wallTransform(wall,width,length)
+                return <group key={wall} position={[transform.x,0,transform.z]} rotation={[0,transform.rotation,0]}
+                  visible={!cutaway || (wall !== 'front' && wall !== 'right')}>
+                  <OpeningWall width={wallSpan(wall,width,length)+wallThickness*2} height={height}
+                    thickness={wallThickness} openings={openings.filter(o=>o.wall===wall)} wallColor={finishes.wallColor} />
+                </group>
+              })}
             </group>
         </group>
     )
