@@ -101,3 +101,4 @@ p[role='status']:empty { display:none; }
 .wall-clearances dl > div { display:flex; justify-content:space-between; gap:8px; padding:3px 0; }
 .wall-clearances dd { margin:0; font-variant-numeric:tabular-nums; }
 .editor-panel .wall-clearances p { font-size:11px; }
+.wall-measurement-overlay { display:block; pointer-events:none; overflow:hidden; color:#174f83; user-select:none; }
