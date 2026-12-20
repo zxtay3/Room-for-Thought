@@ -13,7 +13,7 @@ import type { FurnitureItem } from './furniture'
 export const PROJECT_KEY = 'interior-design-project'
 
 export type Project = {
-  version: 6
+  version: 7
   room: { width: number; length: number; height: number }
   lighting: Lighting
   finishes: Finishes
@@ -31,7 +31,7 @@ function isNumber(value: unknown): value is number {
 
 export function parseProject(text: string): Project {
   const value: unknown = JSON.parse(text)
-  if (!isRecord(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5 && value.version !== 6)) {
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5 && value.version !== 6 && value.version !== 7)) {
     throw new Error('This save has an unsupported format.')
   }
   const { room } = value
@@ -60,7 +60,7 @@ export function parseProject(text: string): Project {
     }
     ids.add(id)
     let dimensions: FurnitureDimensions | undefined
-    if (value.version === 6 && item.dimensions !== undefined) {
+    if ((value.version === 6 || value.version === 7) && item.dimensions !== undefined) {
       const d = item.dimensions
       if (!isRecord(d) || !isNumber(d.width) || !isNumber(d.depth) || !isNumber(d.height)) {
         throw new Error('Invalid furniture dimensions.')
@@ -83,7 +83,7 @@ export function parseProject(text: string): Project {
   if (error) throw new Error(error)
   const finishes = value.version >= 4 ? parseFinishes(value.finishes) : { ...defaultFinishes }
   const lighting = value.version >= 5 ? parseLighting(value.lighting) : {...defaultLighting}
-  return { version: 6, lighting, finishes, openings, room: { width, length, height }, furniture }
+  return { version: 7, lighting, finishes, openings:openings.map(o => o.kind === 'door' ? {...o,hingeSide:o.hingeSide ?? 'left'} : o), room: { width, length, height }, furniture }
 }
 
 export function saveProject(storage: Pick<Storage, 'setItem'>, project: Project) {

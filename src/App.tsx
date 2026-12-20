@@ -27,7 +27,7 @@ import './App.css'
 const initialFurniture: FurnitureItem[] = [{ id: 'table-1', kind: 'table', x: 0, z: 0, rotation: 0 }]
 
 const initialProject: Project = {
-  version: 6, lighting:{...defaultLighting}, room: {width:4,length:3,height:2.6}, furniture:initialFurniture,
+  version: 7, lighting:{...defaultLighting}, room: {width:4,length:3,height:2.6}, furniture:initialFurniture,
   openings:[], finishes:{...defaultFinishes},
 }
 
@@ -228,6 +228,7 @@ function App() {
   function addOpening(kind: Opening['kind']) {
     if (openings.some(o => o.kind === kind)) return
     const base = { id: crypto.randomUUID(), kind, wall: 'back' as const,
+      ...(kind === 'door' ? {hingeSide:'left' as const} : {}),
       width: kind === 'door' ? 0.9 : 1.2,
       height: kind === 'door' ? 2.1 : 1,
       sillHeight: kind === 'door' ? 0 : 0.9 }
@@ -351,9 +352,18 @@ function App() {
           <legend>Back-wall openings</legend>
           <button type="button" disabled={openings.some(o => o.kind === 'door')} onClick={() => addOpening('door')}>Add door</button>
           <button type="button" disabled={openings.some(o => o.kind === 'window')} onClick={() => addOpening('window')}>Add window</button>
-          <p>Dimensions are in metres. The door panel is shown open; furniture clearance is not checked yet.</p>
+          <p>Dimensions are in metres. Doors open inward to 90°. Hinge sides are named as seen from inside the room facing the back wall. Furniture must stay outside the swing area.</p>
           {openings.map(o => <fieldset key={o.id}>
             <legend>{o.kind === 'door' ? 'Door' : 'Window'}</legend>
+            {o.kind === 'door' && <label>Hinge side
+              <select value={o.hingeSide ?? 'left'} onChange={event => {
+                const hingeSide = event.target.value as 'left' | 'right'
+                dispatch({type:'end'})
+                updateOpenings(openings.map(item => item.id === o.id ? {...item,hingeSide} : item))
+              }}>
+                <option value="left">Left hinge</option><option value="right">Right hinge</option>
+              </select>
+            </label>}
             {(['offset','width','height','sillHeight'] as const).filter(key => o.kind !== 'door' || key !== 'sillHeight').map(key => (
               <label key={key} style={{display:'block'}}>
                 {{offset:'Position from wall centre',width:'Opening width',height:'Opening height',sillHeight:'Height above floor'}[key]}: {o[key].toFixed(2)} m

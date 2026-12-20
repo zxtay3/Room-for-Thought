@@ -29,16 +29,16 @@ const {defaultLighting} = await load('lighting')
 const {defaultFinishes} = await load('finishes')
 const item = {id:'table',kind:'table',x:0,z:0,rotation:0}
 const resized = {...item,dimensions:{width:2,depth:1,height:1}}
-const project = {version:6,room:{width:6,length:6,height:2.6},furniture:[resized],openings:[],finishes:defaultFinishes,lighting:defaultLighting}
+const project = {version:7,room:{width:6,length:6,height:2.6},furniture:[resized],openings:[],finishes:defaultFinishes,lighting:defaultLighting}
 
 test('custom sizes round-trip and legacy versions retain default sizes', () => {
   let text
   const storage = {setItem:(_,value)=>{text=value},getItem:()=>text}
   saveProject(storage,project)
   assert.deepEqual(loadProject(storage),project)
-  for (const version of [1,2,3,4,5]) {
+  for (const version of [1,2,3,4,5,6]) {
     const parsed=parseProject(JSON.stringify({...project,version,furniture:[item],table:item}))
-    assert.equal(parsed.version,6)
+    assert.equal(parsed.version,7)
     assert.equal(furnitureDimensions(parsed.furniture[0]).width,1.2)
   }
 })
@@ -191,4 +191,38 @@ test('guide colours adapt to light and dark floors while keeping conflict colour
   }
   assert.equal(clearanceColours('#ffffff',false).outline,'#111111')
   assert.equal(clearanceColours('#000000',false).outline,'#ffffff')
+})
+
+const {doorHinge}=await load('doorClearance')
+test('right hinge mirrors the panel pivot, offset, rotation and clearance polygon',()=>{
+  const left={...door,offset:.7,hingeSide:'left'},right={...left,hingeSide:'right'}
+  const a=doorHinge(left),b=doorHinge(right)
+  assert.equal(a.pivotX,-b.pivotX);assert.equal(a.panelX,-b.panelX);assert.equal(a.rotation,-b.rotation)
+  // Both panels rotate inward at their fully open position.
+  assert(-Math.sin(a.rotation)*a.panelX>0)
+  assert(-Math.sin(b.rotation)*b.panelX>0)
+  const pa=doorSwingPolygon(left,4),pb=doorSwingPolygon(right,4)
+  for(const p of pa)assert(pb.some(q=>Math.abs(q[0]-(2*left.offset-p[0]))<1e-8&&Math.abs(q[1]-p[1])<1e-8))
+  const nearLeft={...blockingChair,x:-.52,z:-1.4},nearRight={...nearLeft,x:.52}
+  assert(doorBlocksFurniture(nearLeft,door,4))
+  assert(!doorBlocksFurniture(nearRight,door,4))
+  assert(doorBlocksFurniture(nearRight,{...door,hingeSide:'right'},4))
+  assert(!doorBlocksFurniture(nearLeft,{...door,hingeSide:'right'},4))
+})
+test('hinges round-trip, old doors default left, and malformed hinge sides are rejected',()=>{
+  const input={...project,openings:[{...door,hingeSide:'right'}]}
+  assert.equal(parseProject(JSON.stringify(input)).openings[0].hingeSide,'right')
+  for(const version of [3,4,5,6])assert.equal(parseProject(JSON.stringify({...input,version,openings:[door]})).openings[0].hingeSide,'left')
+  for(const hingeSide of ['middle',null,12])assert.throws(()=>parseProject(JSON.stringify({...input,openings:[{...door,hingeSide}]})))
+  let text
+  saveProject({setItem:(_,value)=>{text=value}},input)
+  assert.deepEqual(parseProject(text),input)
+})
+test('hinge selection is one undo step with redo restoring the right swing',()=>{
+  const initial={...project,openings:[{...door,hingeSide:'left'}]}
+  let state=createHistory(initial)
+  state=historyReducer(state,{type:'edit',update:p=>({...p,openings:p.openings.map(o=>({...o,hingeSide:'right'}))})})
+  assert.equal(state.past.length,1)
+  state=historyReducer(state,{type:'undo'});assert.equal(state.present.openings[0].hingeSide,'left')
+  state=historyReducer(state,{type:'redo'});assert.equal(state.present.openings[0].hingeSide,'right')
 })

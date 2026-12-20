@@ -1,6 +1,7 @@
 export type Opening = {
   id: string
   kind: 'door' | 'window'
+  hingeSide?: 'left' | 'right'
   wall: 'back'
   offset: number
   width: number
@@ -14,6 +15,7 @@ export function openingError(openings: Opening[], wallWidth: number, wallHeight:
     if (!o || typeof o.id !== 'string' || !o.id.trim() || ids.has(o.id)
       || (o.kind !== 'door' && o.kind !== 'window') || o.wall !== 'back'
       || ![o.offset, o.width, o.height, o.sillHeight].every(Number.isFinite)) return 'Invalid opening data.'
+    if (o.hingeSide !== undefined && (o.kind !== 'door' || (o.hingeSide !== 'left' && o.hingeSide !== 'right'))) return 'Invalid door hinge side.'
     ids.add(o.id)
     if (o.width < 0.4 || o.height < 0.4 || o.sillHeight < 0
       || (o.kind === 'door' && o.sillHeight !== 0)) return 'Opening dimensions are invalid.'

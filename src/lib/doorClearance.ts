@@ -8,6 +8,11 @@ export const DOOR_ANGLE = Math.PI / 2
 export type FloorPoint = [number,number]
 const cross = (a:FloorPoint,b:FloorPoint,c:FloorPoint) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])
 
+export function doorHinge(door:Opening) {
+  const direction=door.hingeSide==='right' ? -1 : 1
+  return {pivotX:direction*(-door.width/2+DOOR_FRAME),panelX:direction*(door.width-2*DOOR_FRAME)/2,rotation:-direction*DOOR_ANGLE}
+}
+
 // Convex envelope of the actual panel swept from closed to its displayed 90° angle.
 // Samples every 3°; the same polygon is used for drawing and collision checks.
 export function doorSwingPolygon(door:Opening,length:number): FloorPoint[] {
@@ -16,7 +21,7 @@ export function doorSwingPolygon(door:Opening,length:number): FloorPoint[] {
   for(let i=0;i<=30;i++) {
     const angle=DOOR_ANGLE*i/30, c=Math.cos(angle),s=Math.sin(angle)
     for(const x of [0,door.width-2*DOOR_FRAME]) for(const z of [-DOOR_THICKNESS/2,DOOR_THICKNESS/2])
-      points.push([hingeX+x*c-z*s,hingeZ+x*s+z*c])
+      points.push([door.hingeSide==='right' ? 2*door.offset-(hingeX+x*c-z*s) : hingeX+x*c-z*s,hingeZ+x*s+z*c])
   }
   points.sort((a,b)=>a[0]-b[0]||a[1]-b[1])
   const half=(values:FloorPoint[])=>{

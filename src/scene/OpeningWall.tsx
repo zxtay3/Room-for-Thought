@@ -1,4 +1,4 @@
-import { DOOR_FRAME, DOOR_ANGLE, DOOR_THICKNESS } from '../lib/doorClearance'
+import { DOOR_FRAME, doorHinge, DOOR_THICKNESS } from '../lib/doorClearance'
 import { DoubleSide } from 'three'
 import { wallPieces } from '../lib/openings'
 import type { Opening } from '../lib/openings'
@@ -29,9 +29,9 @@ export default function OpeningWall({width,height,thickness,openings,wallColor}:
           <planeGeometry args={[o.width-2*frame,o.height-2*frame]} />
           <meshStandardMaterial color="#a6d5e7" transparent opacity={0.25} depthWrite={false} side={DoubleSide} />
         </mesh>
-      </> : <group position={[-o.width/2+frame,0,0]} rotation={[0,-DOOR_ANGLE,0]}>
+      </> : <group position={[doorHinge(o).pivotX,0,0]} rotation={[0,doorHinge(o).rotation,0]}>
         {/* Fixed open panel makes the doorway visible; animation comes later. */}
-        <mesh castShadow receiveShadow position={[(o.width-2*frame)/2,(o.height-frame)/2,0]}>
+        <mesh castShadow receiveShadow position={[doorHinge(o).panelX,(o.height-frame)/2,0]}>
           <boxGeometry args={[o.width-2*frame,o.height-frame,DOOR_THICKNESS]} />
           <meshStandardMaterial color="#98734f" />
         </mesh>
