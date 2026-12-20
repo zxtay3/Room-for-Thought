@@ -1,75 +1,79 @@
-# React + TypeScript + Vite
+# Room for Thought
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Imagine your space, then step inside. Room for Thought is a personal 3D room-planning prototype built with React, TypeScript, Three.js, React Three Fiber, and Drei.
 
-Currently, two official plugins are available:
+## Features
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Adjustable rectangular room dimensions and cutaway walls.
+- Door and window openings with size and position controls.
+- A furniture catalogue with a table, a basic chair, and a textured leather dining chair.
+- Furniture selection, dragging, rotation, duplication, and deletion.
+- Room-boundary and furniture-overlap checks, with valid/invalid drag previews.
+- Perspective overview, orthographic floor plan, and eye-level walkthrough views.
+- Colour presets, custom finishes, and adjustable lighting and shadows.
+- Snapshot-based undo and redo, with up to 50 edits.
+- Named design alternatives, duplication, and switching.
+- JSON file saving and opening, alongside a browser-local design library.
 
-## React Compiler
+## Run locally
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Install a current Node.js LTS release compatible with the dependencies in `package-lock.json`, including npm. Then:
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+git clone https://github.com/zxtay3/Room-for-Thought.git
+cd Room-for-Thought
+npm ci
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Open the local URL printed by Vite, usually `http://localhost:5173`. If the development server is already running, use that instance rather than starting another.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm run build    # Type-check and build into dist/
+npm run lint     # Run ESLint
+npm run preview  # Serve the built app locally, after building
 ```
+
+## Controls
+
+| Action | Control |
+| --- | --- |
+| Add furniture | Choose **Add to room** on a catalogue card |
+| Select furniture | Click an item or use the selection dropdown |
+| Move furniture | Drag it, or adjust its X/Z sliders |
+| Rotate furniture | Use the rotation slider |
+| Duplicate/delete | Use the selected-furniture buttons |
+| Orbit in Overview | Drag empty space |
+| Zoom | Scroll over the room |
+| Floor plan | Choose **Floor plan**; drag empty floor to pan |
+| Walkthrough | From Overview, choose **Enter walkthrough**; use WASD/arrows to move and the mouse to look |
+| Release walkthrough mouse | Press **Esc**; use **Resume mouse-look** to continue |
+| Return to editing | Choose **Overview** or **Floor plan** |
+| Cancel furniture dragging | Press **Esc** |
+| Undo/redo | Toolbar buttons, or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z; Ctrl/Cmd+Y also redoes |
+
+A green drag footprint indicates valid placement; red indicates an overlap or room-boundary violation. Invalid drops leave the original item in place. View changes do not modify the saved layout.
+
+## Saving designs
+
+Use the design controls to name, duplicate, and switch between alternatives. **Save** writes a JSON design file. In browsers supporting the File System Access API, the first save chooses a file and later saves update that same file during the session. Reopening the app may require selecting the file again. **Open** imports a saved design.
+
+File-picker support varies by browser; a desktop Chromium-based browser is recommended for saving to the same file. Browser-local designs belong to that browser and can disappear if its site data is cleared, so keep JSON copies of designs you want to retain.
+
+## Project structure
+
+- `src/App.tsx`: editor state, layout, and editing actions.
+- `src/components/`: catalogue and design-management controls.
+- `src/scene/`: room geometry, furniture, lighting, cameras, and interaction.
+- `src/lib/`: placement checks, history, storage, and shared definitions.
+- `public/models/`: locally served furniture assets and source information.
+
+## Model credits
+
+The leather dining chair uses [Dining Chair 02 from Poly Haven](https://polyhaven.com/a/dining_chair_02), created by **James Ray Cock**, provided under **CC0**. The local glTF asset and textures are in `public/models/polyhaven-dining-chair-02/`; see its `SOURCE.txt` for source details.
+
+Its catalogue dimensions are approximately **43.4 × 57.6 × 97.3 cm** (width × depth × height), based on the source model scale, not a verified retail product specification. The basic table and chair are generated from geometry in the application. Catalogue illustrations are schematic previews.
+
+## Prototype limitations
+
+Rooms are rectangular rather than whole-house floor plans. Collision checks use furniture footprints, not detailed model surfaces. Walkthrough stays inside the room boundary, including at door openings. Placement searches sample candidate positions and may not find every possible fit. There is no account system or cloud design synchronisation.
