@@ -1,3 +1,4 @@
+import DoorClearances from './DoorClearances'
 import ImageExporter from './ImageExporter'
 import type { ImageExportActions } from './ImageExporter'
 import { useState } from 'react'
@@ -60,7 +61,8 @@ export default function RoomScene({
                 />
 
                 {snapEnabled && !walking && !capturing && <FloorGrid width={width} length={length} spacing={gridSize} />}
-                <DraggableFurniture cleanRender={capturing} showMeasurements={floorPlan && !walking && !capturing} snapEnabled={snapEnabled} gridSize={gridSize} enabled={!walking && !capturing} furniture={furniture} width={width} length={length}
+                {!walking && !capturing && <DoorClearances openings={openings} length={length} furniture={furniture} />}
+                <DraggableFurniture openings={openings} cleanRender={capturing} showMeasurements={floorPlan && !walking && !capturing} snapEnabled={snapEnabled} gridSize={gridSize} enabled={!walking && !capturing} furniture={furniture} width={width} length={length}
                     revision={JSON.stringify({height,openings,finishes})} selectedId={capturing ? null : selectedId}
                     onSelect={onSelect} onMove={onMove} onFeedback={onFeedback} />
 

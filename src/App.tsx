@@ -1,3 +1,4 @@
+import { blocksDoor, hasBlockedDoor } from './lib/doorClearance'
 import type { ImageExportActions } from './scene/ImageExporter'
 import { downloadPng } from './lib/imageExport'
 import FurnitureSlider from './components/FurnitureSlider'
@@ -118,6 +119,7 @@ function App() {
       setPlacementMessage('That room size would push furniture together. Move the furniture first.')
       return
     }
+    if (hasBlockedDoor(proposed,openings,length)) {setPlacementMessage('That room size would block the door.');return}
     edit(project => ({...project,room:{...project.room,width,length},furniture:proposed}))
     setPlacementMessage('')
   }
@@ -126,10 +128,10 @@ function App() {
     const item = furniture.find(entry => entry.id === id)
     if (!item) return
     const next = {...item,x,z}
-    if (!validPlacement(next,furniture,roomWidth,roomLength)) return
+    if (!validPlacement(next,furniture,roomWidth,roomLength,openings)) return
     setFurniture(previous => previous.map(entry => entry.id === id ? next : entry))
     setPlacementMessage('Furniture placed.')
-  },[furniture,roomWidth,roomLength,setFurniture,setPlacementMessage])
+  },[furniture,openings,roomWidth,roomLength,setFurniture,setPlacementMessage])
 
   function updateSelected(changes: Partial<Pick<FurnitureItem, 'x' | 'z' | 'rotation'>>) {
     if (!selectedItem) return
@@ -145,12 +147,13 @@ function App() {
       setPlacementMessage('That position or rotation overlaps another item.')
       return
     }
+    if (blocksDoor(next,openings,roomLength)) {setPlacementMessage('This would block the door.');return}
     setFurniture((previous) => previous.map((item) => item.id === next.id ? next : item))
     setPlacementMessage('')
   }
 
   function addFurniture(kind: FurnitureKind) {
-    const item = findFreeFurniture(roomWidth, roomLength, furniture, crypto.randomUUID(), kind)
+    const item = findFreeFurniture(roomWidth, roomLength, furniture, crypto.randomUUID(), kind, openings)
     if (!item) {
       setPlacementMessage('No free position found. Move existing furniture or enlarge the room.')
       return
@@ -175,7 +178,7 @@ function App() {
 
   function commitNumeric(field: FurnitureField, value: number): string | null {
     if (!selectedItem) return 'Select furniture first.'
-    const next = numericFurnitureEdit(selectedItem,field,value,furniture,roomWidth,roomLength)
+    const next = numericFurnitureEdit(selectedItem,field,value,furniture,roomWidth,roomLength,openings)
     if (typeof next === 'string') return next
     dispatch({type:'end'})
     setFurniture(previous => previous.map(item => item.id === next.id ? next : item))
@@ -188,8 +191,8 @@ function App() {
     const dimensions = {...furnitureDimensions(selectedItem),[axis]:value}
     if (!validDimensions(selectedItem.kind,dimensions)) return
     const next = {...selectedItem,dimensions}
-    if (!validPlacement(next,furniture,roomWidth,roomLength)) {
-      setPlacementMessage('That size would cross a wall or overlap furniture. Move the item or enlarge the room first.')
+    if (!validPlacement(next,furniture,roomWidth,roomLength,openings)) {
+      setPlacementMessage(blocksDoor(next,openings,roomLength) ? 'This would block the door.' : 'That size would cross a wall or overlap furniture. Move the item or enlarge the room first.')
       return
     }
     setFurniture(previous => previous.map(item => item.id === next.id ? next : item))
@@ -198,7 +201,7 @@ function App() {
 
   function duplicateSelected() {
     if (!selectedItem) return
-    const copy = findDuplicatePosition(roomWidth, roomLength, furniture, selectedItem, crypto.randomUUID())
+    const copy = findDuplicatePosition(roomWidth, roomLength, furniture, selectedItem, crypto.randomUUID(), openings)
     if (!copy) {
       setPlacementMessage('No free position found for a copy. Move furniture or enlarge the room.')
       return
@@ -217,6 +220,7 @@ function App() {
   function updateOpenings(next: Opening[]) {
     const error = openingError(next, roomWidth, roomHeight)
     if (error) { setOpeningMessage(error); return }
+    if (hasBlockedDoor(furniture,next,roomLength)) {setOpeningMessage('This door swing would overlap furniture. Move the furniture first.');return}
     setOpenings(next)
     setOpeningMessage('')
   }
@@ -230,12 +234,12 @@ function App() {
     for (let i=0; i<=Math.ceil(roomWidth*10); i++) {
       for (const sign of [1,-1]) {
         const candidate = {...base, offset: sign*i/10}
-        if (!openingError([...openings,candidate],roomWidth,roomHeight)) {
+        if (!openingError([...openings,candidate],roomWidth,roomHeight) && !hasBlockedDoor(furniture,[...openings,candidate],roomLength)) {
           updateOpenings([...openings,candidate]); return
         }
       }
     }
-    setOpeningMessage('No space for this opening. Enlarge the room or move the other opening.')
+    setOpeningMessage('No free space for this opening and its clearance. Move furniture, enlarge the room, or move the other opening.')
   }
 
   function loadDesign(project: Project) {
@@ -454,6 +458,8 @@ function App() {
           </div>
           <div className="viewport-footer">
             <p>{walking ? 'WASD / arrows to walk · Mouse to look · Esc releases mouse · Overview returns to editing' : floorPlan ? 'Drag furniture to move · Drag empty floor to pan · Scroll to zoom · Esc cancels dragging' : 'Drag furniture to move · Drag the room to orbit · Scroll to zoom · Esc to cancel'}</p>
+            {openings.some(o=>o.kind==='door') && <p>Amber area: keep clear for the door’s 60° swing.</p>}
+            {hasBlockedDoor(furniture,openings,roomLength) && <p role="alert">Furniture blocks a door swing (red area). Move or resize the blocking items. This design can still be saved.</p>}
             {exportMessage && <p role="status">{exportMessage}</p>}
             {walkStatus.message && <p role="status">{walkStatus.message}</p>}
             <p className="placement-status" role="status">{placementMessage || 'Green footprint: valid placement. Red footprint: blocked.'}</p>

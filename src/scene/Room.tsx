@@ -1,3 +1,4 @@
+import { WALL_THICKNESS } from '../lib/doorClearance'
 import type { Finishes } from '../lib/finishes'
 import '@react-three/fiber'
 import OpeningWall from './OpeningWall'
@@ -14,7 +15,7 @@ type RoomProps = {
 }
 
 export default function Room({ width, length, height, hideWalls = false, cutaway, openings, finishes }: RoomProps) {
-    const wallThickness = 0.15
+    const wallThickness = WALL_THICKNESS
     const floorThickness = 0.1
     // In plan view the visible floor matches the interior placement bounds.
     const floorWidth = hideWalls ? width : width + wallThickness * 2

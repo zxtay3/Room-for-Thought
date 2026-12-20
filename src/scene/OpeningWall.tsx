@@ -1,10 +1,11 @@
+import { DOOR_FRAME, DOOR_ANGLE, DOOR_THICKNESS } from '../lib/doorClearance'
 import { DoubleSide } from 'three'
 import { wallPieces } from '../lib/openings'
 import type { Opening } from '../lib/openings'
 
 type Props = { width: number; height: number; thickness: number; openings: Opening[]; wallColor: string }
 export default function OpeningWall({width,height,thickness,openings,wallColor}: Props) {
-  const frame = 0.05
+  const frame = DOOR_FRAME
   return <group>
     {wallPieces(width,height,openings).map((p) => <mesh castShadow receiveShadow key={`${p.x},${p.y}`} position={[p.x,p.y,0]}>
       <boxGeometry args={[p.width,p.height,thickness]} />
@@ -28,10 +29,10 @@ export default function OpeningWall({width,height,thickness,openings,wallColor}:
           <planeGeometry args={[o.width-2*frame,o.height-2*frame]} />
           <meshStandardMaterial color="#a6d5e7" transparent opacity={0.25} depthWrite={false} side={DoubleSide} />
         </mesh>
-      </> : <group position={[-o.width/2+frame,0,0]} rotation={[0,-Math.PI/3,0]}>
+      </> : <group position={[-o.width/2+frame,0,0]} rotation={[0,-DOOR_ANGLE,0]}>
         {/* Fixed open panel makes the doorway visible; animation comes later. */}
         <mesh castShadow receiveShadow position={[(o.width-2*frame)/2,(o.height-frame)/2,0]}>
-          <boxGeometry args={[o.width-2*frame,o.height-frame,0.04]} />
+          <boxGeometry args={[o.width-2*frame,o.height-frame,DOOR_THICKNESS]} />
           <meshStandardMaterial color="#98734f" />
         </mesh>
       </group>}

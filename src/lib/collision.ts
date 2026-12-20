@@ -1,3 +1,5 @@
+import { blocksDoor } from './doorClearance'
+import type { Opening } from './openings'
 import { furnitureDimensions } from './furniture'
 import type { FurnitureItem } from './furniture'
 import type { FurnitureKind } from './furniture'
@@ -42,7 +44,7 @@ function coordinates(limit: number): number[] {
   return [...values].sort((a, b) => Math.abs(a) - Math.abs(b))
 }
 
-export function findFreeFurniture(width: number, length: number, items: FurnitureItem[], id: string, kind: FurnitureKind): FurnitureItem | null {
+export function findFreeFurniture(width: number, length: number, items: FurnitureItem[], id: string, kind: FurnitureKind, openings: Opening[] = []): FurnitureItem | null {
   for (const rotation of [0, 90]) {
     const bounds = furnitureBounds(width, length, rotation, kind)
     if (!bounds.fits) continue
@@ -50,7 +52,7 @@ export function findFreeFurniture(width: number, length: number, items: Furnitur
     const zs = coordinates(bounds.maxZ)
     for (const z of zs) for (const x of xs) {
       const candidate: FurnitureItem = { id, kind, x, z, rotation }
-      if (items.every((other) => !overlaps(candidate, other))) return candidate
+      if (!blocksDoor(candidate,openings,length) && items.every((other) => !overlaps(candidate, other))) return candidate
     }
   }
   return null
@@ -58,7 +60,7 @@ export function findFreeFurniture(width: number, length: number, items: Furnitur
 
 // Keep the source orientation and choose the closest valid sampled position.
 // Include the source axes and room edges alongside the existing 10 cm grid.
-export function findDuplicatePosition(width: number, length: number, items: FurnitureItem[], source: FurnitureItem, id: string): FurnitureItem | null {
+export function findDuplicatePosition(width: number, length: number, items: FurnitureItem[], source: FurnitureItem, id: string, openings: Opening[] = []): FurnitureItem | null {
   const bounds = furnitureBounds(width, length, source.rotation, source.kind, furnitureDimensions(source))
   if (!bounds.fits) return null
   const xs = [...new Set([...coordinates(bounds.maxX), source.x])].filter(x => Math.abs(x) <= bounds.maxX)
@@ -68,7 +70,7 @@ export function findDuplicatePosition(width: number, length: number, items: Furn
   positions.sort((a,b) => distance(a)-distance(b))
   for (const position of positions) {
     const candidate = {...source,...position,id}
-    if (items.every(other => !overlaps(candidate,other))) return candidate
+    if (!blocksDoor(candidate,openings,length) && items.every(other => !overlaps(candidate,other))) return candidate
   }
   return null
 }

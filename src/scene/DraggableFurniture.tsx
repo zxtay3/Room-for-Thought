@@ -1,3 +1,5 @@
+import { blocksDoor } from '../lib/doorClearance'
+import type { Opening } from '../lib/openings'
 import WallMeasurements from './WallMeasurements'
 import { snapToGrid } from '../lib/grid'
 import { useEffect, useState } from 'react'
@@ -12,6 +14,7 @@ import Chair from './Chair'
 import ModelChair from './ModelChair'
 
 type Props = {
+  openings: Opening[]
   cleanRender: boolean
   showMeasurements: boolean
   snapEnabled: boolean
@@ -23,7 +26,7 @@ type Props = {
   onFeedback: (text: string) => void
 }
 type Preview = { item: FurnitureItem; valid: boolean }
-export default function DraggableFurniture({cleanRender,showMeasurements,snapEnabled,gridSize,enabled,furniture,width,length,revision,selectedId,onSelect,onMove,onFeedback}: Props) {
+export default function DraggableFurniture({openings,cleanRender,showMeasurements,snapEnabled,gridSize,enabled,furniture,width,length,revision,selectedId,onSelect,onMove,onFeedback}: Props) {
   const { camera, gl, scene, controls } = useThree()
   const [preview,setPreview] = useState<Preview | null>(null)
   useEffect(() => {
@@ -84,10 +87,10 @@ export default function DraggableFurniture({cleanRender,showMeasurements,snapEna
         item.x = snapToGrid(item.x,gridSize)
         item.z = snapToGrid(item.z,gridSize)
       }
-      drag.candidate={item,valid:validPlacement(item,furniture,width,length)}
+      drag.candidate={item,valid:validPlacement(item,furniture,width,length,openings)}
       setPreview(drag.candidate)
       canvas.style.cursor='grabbing'
-      onFeedback(drag.candidate.valid ? 'Valid placement — release to place. Escape cancels.' : 'Invalid placement — outside the room or overlapping furniture.')
+      onFeedback(drag.candidate.valid ? 'Valid placement — release to place. Escape cancels.' : blocksDoor(item,openings,length) ? 'This would block the door.' : 'Invalid placement — outside the room or overlapping furniture.')
     }
     function up(event: PointerEvent) {
       if (!drag || drag.pointerId !== event.pointerId) return
@@ -128,7 +131,7 @@ export default function DraggableFurniture({cleanRender,showMeasurements,snapEna
       window.removeEventListener('keydown',key)
       window.removeEventListener('blur',blur)
     }
-  },[snapEnabled,gridSize,enabled,camera,gl,scene,controls,furniture,width,length,revision,onSelect,onMove,onFeedback])
+  },[openings,snapEnabled,gridSize,enabled,camera,gl,scene,controls,furniture,width,length,revision,onSelect,onMove,onFeedback])
   const measuredItem = preview?.item.id === selectedId ? preview.item : furniture.find(item => item.id === selectedId)
   return <>{furniture.map(item => {
     const moving=!cleanRender && preview?.item.id===item.id ? preview : null

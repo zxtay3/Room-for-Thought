@@ -125,3 +125,51 @@ test('one exact edit produces one history step; identical blur resubmission crea
   state=historyReducer(state,{type:'redo'})
   assert.equal(furnitureDimensions(state.present.furniture[0]).width,1.37)
 })
+
+const {doorSwingPolygon,doorBlocksFurniture,hasBlockedDoor,DOOR_ANGLE,DOOR_FRAME,DOOR_THICKNESS,WALL_THICKNESS}=await load('doorClearance')
+const {findFreeFurniture}=await load('collision')
+const door={id:'door',kind:'door',wall:'back',offset:0,width:.9,height:2.1,sillHeight:0}
+const blockingChair={id:'blocker',kind:'chair',x:-.1,z:-1.6,rotation:0,dimensions:{width:.3,depth:.3,height:.9}}
+
+test('door sweep detects rotated/resized furniture and ignores windows and clear positions',()=>{
+  assert(doorBlocksFurniture(blockingChair,door,4))
+  assert(doorBlocksFurniture({...blockingChair,rotation:45},door,4))
+  assert(!doorBlocksFurniture({...blockingChair,x:1},door,4))
+  assert(!doorBlocksFurniture({...blockingChair,z:0},door,4))
+  assert(!doorBlocksFurniture(blockingChair,{...door,kind:'window'},4))
+  assert(!doorBlocksFurniture(blockingChair,{...door,offset:1},4))
+  assert(hasBlockedDoor([blockingChair],[door],4))
+})
+
+test('sweep polygon contains every sampled panel corner at the displayed hinge and angle',()=>{
+  const polygon=doorSwingPolygon(door,4)
+  const hingeX=door.offset-door.width/2+DOOR_FRAME,hingeZ=-(4+WALL_THICKNESS)/2
+  for(let i=0;i<=30;i++) for(const x of [0,door.width-2*DOOR_FRAME])for(const z of [-DOOR_THICKNESS/2,DOOR_THICKNESS/2]){
+    const angle=DOOR_ANGLE*i/30,c=Math.cos(angle),s=Math.sin(angle)
+    const p=[hingeX+x*c-z*s,hingeZ+x*s+z*c]
+    for(let j=0;j<polygon.length;j++){
+      const a=polygon[j],b=polygon[(j+1)%polygon.length]
+      assert((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0])>=-1e-9)
+    }
+  }
+})
+
+test('placement, numeric edits, addition and duplication respect door clearance',()=>{
+  assert(!validPlacement(blockingChair,[blockingChair],4,4,[door]))
+  assert(validPlacement({...blockingChair,z:0},[blockingChair],4,4,[door]))
+  assert.equal(numericFurnitureEdit({...blockingChair,z:0},'z',-1.6,[blockingChair],4,4,[door]),'This would block the door.')
+  const added=findFreeFurniture(4,4,[], 'new','table',[door])
+  assert(added&&!doorBlocksFurniture(added,door,4))
+  const copy=findDuplicatePosition(4,4,[blockingChair],blockingChair,'copy',[door])
+  assert(copy&&!doorBlocksFurniture(copy,door,4))
+  assert(validPlacement(copy,[blockingChair],4,4,[door]))
+})
+
+test('blocked legacy layouts remain loadable and saveable for repair',()=>{
+  const blocked={...project,version:5,room:{width:4,length:4,height:2.6},openings:[door],furniture:[{...blockingChair,dimensions:undefined}]}
+  const loaded=parseProject(JSON.stringify(blocked))
+  assert(hasBlockedDoor(loaded.furniture,loaded.openings,4))
+  let text
+  saveProject({setItem:(_,value)=>{text=value}},loaded)
+  assert.deepEqual(parseProject(text),loaded)
+})
