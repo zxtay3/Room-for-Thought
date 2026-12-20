@@ -428,3 +428,50 @@ test('opening pointer drag selects, previews, commits once, cancels, and restore
     callbacks.get('pointerup')(pointer(2.5));assert.equal(moves.length,1);assert(orbit.enabled)
   } finally {hooks.cleanup();globalThis.window=oldWindow;delete globalThis.openingDragTest;marker.geometry.dispose();marker.material.dispose()}
 })
+
+const {transferFurniture}=await load('transferFurniture')
+test('transfers preserve identity, kind, rotation and custom sizes in both directions',()=>{
+  for(const kind of ['table','chair','diningChair']){
+    const source={...item,id:`transfer-${kind}`,kind,rotation:45,...(kind==='table'?{dimensions:{width:1.7,depth:.8,height:.9}}:{})}
+    const input={...twoRooms,furniture:[source]}
+    const original=JSON.stringify(input)
+    const moved=transferFurniture(input,0,source.id)
+    assert.equal(typeof moved,'object')
+    assert.equal(moved.furniture.length,0)
+    const target=moved.adjacent.furniture[0]
+    assert.equal(target.id,source.id);assert.equal(target.kind,source.kind);assert.equal(target.rotation,45)
+    assert.deepEqual(target.dimensions,source.dimensions)
+    const room=selectedRoomProject(moved,1)
+    assert(validPlacement(target,room.furniture,room.room.width,room.room.length,room.openings))
+    assert.equal(JSON.stringify(input),original)
+    assert.deepEqual(parseProject(JSON.stringify(moved)),moved)
+    const back=transferFurniture(moved,1,source.id)
+    assert.equal(back.adjacent.furniture.length,0)
+    assert.equal(back.furniture[0].id,source.id)
+  }
+})
+test('failed transfers do not remove the source or overwrite destination IDs',()=>{
+  const input={...twoRooms,furniture:[resized],adjacent:{...twoRooms.adjacent,width:1}}
+  const original=JSON.stringify(input)
+  assert.equal(typeof transferFurniture(input,0,resized.id),'string')
+  assert.equal(JSON.stringify(input),original)
+  const duplicateId={...twoRooms,furniture:[item],adjacent:{...twoRooms.adjacent,furniture:[item]}}
+  assert.equal(typeof transferFurniture(duplicateId,0,item.id),'string')
+  assert.equal(typeof transferFurniture(project,0,item.id),'string')
+  assert.equal(typeof transferFurniture(twoRooms,0,'missing'),'string')
+})
+test('transfer searches around destination furniture and door swings, and undoes as one edit',()=>{
+  const source={...item,id:'moving',x:-1.1,z:.1}
+  const resident={...item,id:'resident',x:0,z:0}
+  const input={...twoRooms,furniture:[source],adjacent:{...twoRooms.adjacent,furniture:[resident]}}
+  const moved=transferFurniture(input,0,source.id)
+  assert.equal(typeof moved,'object')
+  const destination=selectedRoomProject(moved,1),placed=destination.furniture.find(i=>i.id===source.id)
+  assert(validPlacement(placed,destination.furniture,3,3,destination.openings))
+  assert.deepEqual(destination.furniture[0],resident)
+  let history=createHistory(input)
+  history=historyReducer(history,{type:'edit',update:()=>moved})
+  assert.equal(history.past.length,1)
+  history=historyReducer(history,{type:'undo'});assert.deepEqual(history.present,input)
+  history=historyReducer(history,{type:'redo'});assert.deepEqual(history.present,moved)
+})

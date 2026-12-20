@@ -1,3 +1,4 @@
+import { transferFurniture } from './lib/transferFurniture'
 import { moveOpening } from './lib/openingDrag'
 import { selectedRoomProject, updateRoomProject, connectingDoor, CONNECTION_ID, moveConnectingDoor } from './lib/adjacentRooms'
 import { parseProject } from './lib/projectStorage'
@@ -221,6 +222,18 @@ function App() {
     setFurniture(previous => [...previous, copy])
     setOpeningSelection(null);setSelectedId(copy.id)
     setPlacementMessage(`${furnitureCatalogue[copy.kind].label} duplicated. The copy is selected.`)
+  }
+
+  function moveFurnitureToOtherRoom() {
+    if(!selectedItem)return
+    const next=transferFurniture(layoutProject,activeRoomIndex,selectedItem.id)
+    if(typeof next==='string'){setPlacementMessage(next);return}
+    const destination=1-activeRoomIndex
+    dispatch({type:'end'});dispatch({type:'edit',update:()=>next})
+    walkthrough.current?.exit()
+    setRoomIndex(destination);setOpeningSelection(null);setOpeningMessage('')
+    setSelectedId(selectedItem.id)
+    setPlacementMessage(`${furnitureCatalogue[selectedItem.kind].label} moved to Room ${destination+1}.`)
   }
 
   function deleteSelected() {
@@ -565,6 +578,7 @@ function App() {
           <FurnitureCatalogue onAdd={addFurniture} />
           <h3 className="selection-heading">Selected furniture</h3>
           <button type="button" disabled={!selectedItem} onClick={duplicateSelected}>Duplicate selected</button>
+          {layoutProject.adjacent && <button type="button" disabled={!selectedItem || walking || exporting} onClick={moveFurnitureToOtherRoom}>Move to Room {activeRoomIndex===0 ? 2 : 1}</button>}
           <button type="button" className="counter" disabled={!selectedItem} onClick={deleteSelected}>Delete selected</button>
           <label>
             Selected furniture
