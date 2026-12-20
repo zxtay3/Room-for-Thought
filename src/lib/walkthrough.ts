@@ -1,4 +1,4 @@
-import { furnitureCatalogue } from './furniture'
+import { furnitureDimensions } from './furniture'
 import type { FurnitureItem } from './furniture'
 export const VIEWER_RADIUS = 0.25
 export function canStand(x: number,z: number,width: number,length: number,items: FurnitureItem[]) {
@@ -7,7 +7,7 @@ export function canStand(x: number,z: number,width: number,length: number,items:
     const angle=item.rotation*Math.PI/180, dx=x-item.x, dz=z-item.z
     const localX=dx*Math.cos(angle)-dz*Math.sin(angle)
     const localZ=dx*Math.sin(angle)+dz*Math.cos(angle)
-    const dimensions=furnitureCatalogue[item.kind]
+    const dimensions=furnitureDimensions(item)
     const distanceX=Math.max(Math.abs(localX)-dimensions.width/2,0)
     const distanceZ=Math.max(Math.abs(localZ)-dimensions.depth/2,0)
     return distanceX*distanceX+distanceZ*distanceZ >= VIEWER_RADIUS*VIEWER_RADIUS-1e-9

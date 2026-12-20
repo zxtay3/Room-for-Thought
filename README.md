@@ -7,6 +7,7 @@ Imagine your space, then step inside. Room for Thought is a personal 3D room-pla
 - Adjustable rectangular room dimensions and cutaway walls.
 - Door and window openings with size and position controls.
 - A furniture catalogue with a table, a basic chair, and a textured leather dining chair.
+- Per-item width, depth, and height controls for basic tables and chairs, with collision checks, saving, and undo. Leather dining chairs retain their source-model size.
 - Furniture selection, dragging, rotation, duplication, and deletion.
 - Optional 10 cm, 25 cm, or 50 cm grid snapping while dragging, with a matching floor grid.
 - Room-boundary and furniture-overlap checks, with valid/invalid drag previews.
@@ -33,6 +34,7 @@ Open the local URL printed by Vite, usually `http://localhost:5173`. If the deve
 ```bash
 npm run build    # Type-check and build into dist/
 npm run lint     # Run ESLint
+node --test tests/furniture-dimensions.test.mjs # Dimension regression checks
 npm run preview  # Serve the built app locally, after building
 ```
 
@@ -60,6 +62,8 @@ A green drag footprint indicates valid placement; red indicates an overlap or ro
 Snapping rounds the furniture footprint centre on X/Z before collision checks. It works in Overview and Floor plan; existing items do not move when enabled. Position sliders remain free for fine adjustments. Grid settings are session-only editor preferences and are not stored in design files.
 
 Wall clearances measure the rotated rectangular footprint against the room’s left, right, back, and front boundaries, including openings. They do not measure gaps to other furniture or detailed model surfaces. All four lines appear for a selected item in Floor plan; the side panel shows placed-item values in any view. Negative preview values indicate an item outside the room.
+
+Dimension sliders resize the selected basic table or chair around its existing centre. Resizes that overlap furniture or cross the room boundary are rejected. Chair seat height scales with total height. Duplicates retain custom dimensions; older saves use the catalogue defaults.
 
 ## Saving designs
 

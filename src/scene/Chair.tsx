@@ -1,7 +1,7 @@
 type ChairProps = { width: number; depth: number; height: number; selected?: boolean; opacity?: number }
 
 export default function Chair({ width, depth, height, selected = false, opacity = 1 }: ChairProps) {
-  const seatHeight = 0.45
+  const seatHeight = height / 2
   const thickness = 0.06
   const legHeight = seatHeight - thickness
   return (

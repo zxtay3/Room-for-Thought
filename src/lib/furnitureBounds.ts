@@ -1,8 +1,7 @@
 import { furnitureCatalogue } from './furniture'
-import type { FurnitureKind } from './furniture'
+import type { FurnitureKind, FurnitureDimensions } from './furniture'
 
-export function furnitureBounds(roomWidth: number, roomLength: number, degrees: number, kind: FurnitureKind) {
-  const dimensions = furnitureCatalogue[kind]
+export function furnitureBounds(roomWidth: number, roomLength: number, degrees: number, kind: FurnitureKind, dimensions: FurnitureDimensions = furnitureCatalogue[kind]) {
   const angle = degrees * Math.PI / 180
   const cos = Math.abs(Math.cos(angle))
   const sin = Math.abs(Math.sin(angle))

@@ -1,8 +1,9 @@
+import { furnitureDimensions } from './furniture'
 import type { FurnitureItem } from './furniture'
 import { furnitureBounds } from './furnitureBounds'
 type Point = [number,number,number]
 export function wallMeasurements(item: FurnitureItem,width:number,length:number) {
-  const {spanX,spanZ} = furnitureBounds(width,length,item.rotation,item.kind)
+  const {spanX,spanZ} = furnitureBounds(width,length,item.rotation,item.kind,furnitureDimensions(item))
   const edges = [
     {wall:'Left',distance:width/2+item.x-spanX/2,start:[item.x-spanX/2,.03,item.z],end:[-width/2,.03,item.z]},
     {wall:'Right',distance:width/2-item.x-spanX/2,start:[item.x+spanX/2,.03,item.z],end:[width/2,.03,item.z]},

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useThree } from '@react-three/fiber'
 import { Plane, Raycaster, Vector2, Vector3 } from 'three'
 import type { Object3D } from 'three'
-import { furnitureCatalogue } from '../lib/furniture'
+import { furnitureDimensions } from '../lib/furniture'
 import type { FurnitureItem } from '../lib/furniture'
 import { validPlacement } from '../lib/placement'
 import Table from './Table'
@@ -132,7 +132,7 @@ export default function DraggableFurniture({showMeasurements,snapEnabled,gridSiz
   return <>{furniture.map(item => {
     const moving=preview?.item.id===item.id ? preview : null
     const displayed=moving?.item ?? item
-    const dimensions=furnitureCatalogue[item.kind]
+    const dimensions=furnitureDimensions(item)
     return <group key={item.id} userData={{furnitureId:item.id}}
       position={[displayed.x,0,displayed.z]} rotation={[0,item.rotation*Math.PI/180,0]}>
       {item.kind==='table' ? <Table {...dimensions} selected={selectedId===item.id} opacity={moving ? 0.5 : 1} />

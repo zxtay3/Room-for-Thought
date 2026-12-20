@@ -1,3 +1,5 @@
+import { furnitureDimensions, validDimensions } from './furniture'
+import type { FurnitureDimensions } from './furniture'
 import { defaultLighting, parseLighting } from './lighting'
 import type { Lighting } from './lighting'
 import { defaultFinishes, parseFinishes } from './finishes'
@@ -11,7 +13,7 @@ import type { FurnitureItem } from './furniture'
 export const PROJECT_KEY = 'interior-design-project'
 
 export type Project = {
-  version: 5
+  version: 6
   room: { width: number; length: number; height: number }
   lighting: Lighting
   finishes: Finishes
@@ -29,7 +31,7 @@ function isNumber(value: unknown): value is number {
 
 export function parseProject(text: string): Project {
   const value: unknown = JSON.parse(text)
-  if (!isRecord(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5)) {
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5 && value.version !== 6)) {
     throw new Error('This save has an unsupported format.')
   }
   const { room } = value
@@ -57,12 +59,22 @@ export function parseProject(text: string): Project {
       throw new Error('Invalid furniture identity or measurements.')
     }
     ids.add(id)
-    const bounds = furnitureBounds(width, length, rotation, kind)
+    let dimensions: FurnitureDimensions | undefined
+    if (value.version === 6 && item.dimensions !== undefined) {
+      const d = item.dimensions
+      if (!isRecord(d) || !isNumber(d.width) || !isNumber(d.depth) || !isNumber(d.height)) {
+        throw new Error('Invalid furniture dimensions.')
+      }
+      dimensions = {width:d.width,depth:d.depth,height:d.height}
+      if (!validDimensions(kind,dimensions)) throw new Error('Furniture dimensions are outside the supported range.')
+    }
+    const parsedItem: FurnitureItem = {id,kind,x,z,rotation,...(dimensions ? {dimensions} : {})}
+    const bounds = furnitureBounds(width, length, rotation, kind, furnitureDimensions(parsedItem))
     if (!bounds.fits || Math.abs(x) > bounds.maxX + 1e-9
       || Math.abs(z) > bounds.maxZ + 1e-9) {
       throw new Error('Saved furniture extends outside the room.')
     }
-    return { id, kind, x, z, rotation }
+    return parsedItem
   })
   if (hasOverlaps(furniture)) throw new Error('Saved furniture overlaps.')
   const openings: Opening[] = value.version >= 3 ? value.openings as Opening[] : []
@@ -70,8 +82,8 @@ export function parseProject(text: string): Project {
   const error = openingError(openings, width, height)
   if (error) throw new Error(error)
   const finishes = value.version >= 4 ? parseFinishes(value.finishes) : { ...defaultFinishes }
-  const lighting = value.version === 5 ? parseLighting(value.lighting) : {...defaultLighting}
-  return { version: 5, lighting, finishes, openings, room: { width, length, height }, furniture }
+  const lighting = value.version >= 5 ? parseLighting(value.lighting) : {...defaultLighting}
+  return { version: 6, lighting, finishes, openings, room: { width, length, height }, furniture }
 }
 
 export function saveProject(storage: Pick<Storage, 'setItem'>, project: Project) {

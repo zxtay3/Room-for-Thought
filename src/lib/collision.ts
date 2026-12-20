@@ -1,5 +1,5 @@
+import { furnitureDimensions } from './furniture'
 import type { FurnitureItem } from './furniture'
-import { furnitureCatalogue } from './furniture'
 import type { FurnitureKind } from './furniture'
 import { furnitureBounds } from './furnitureBounds'
 
@@ -13,8 +13,8 @@ function axes(item: FurnitureItem): [Axis, Axis] {
 
 // SAT on the actual rotated tabletop footprints. Touching edges are allowed.
 export function overlaps(a: FurnitureItem, b: FurnitureItem): boolean {
-  const sizeA = furnitureCatalogue[a.kind]
-  const sizeB = furnitureCatalogue[b.kind]
+  const sizeA = furnitureDimensions(a)
+  const sizeB = furnitureDimensions(b)
   const aa = axes(a)
   const bb = axes(b)
   const delta: Axis = [b.x - a.x, b.z - a.z]
@@ -59,7 +59,7 @@ export function findFreeFurniture(width: number, length: number, items: Furnitur
 // Keep the source orientation and choose the closest valid sampled position.
 // Include the source axes and room edges alongside the existing 10 cm grid.
 export function findDuplicatePosition(width: number, length: number, items: FurnitureItem[], source: FurnitureItem, id: string): FurnitureItem | null {
-  const bounds = furnitureBounds(width, length, source.rotation, source.kind)
+  const bounds = furnitureBounds(width, length, source.rotation, source.kind, furnitureDimensions(source))
   if (!bounds.fits) return null
   const xs = [...new Set([...coordinates(bounds.maxX), source.x])].filter(x => Math.abs(x) <= bounds.maxX)
   const zs = [...new Set([...coordinates(bounds.maxZ), source.z])].filter(z => Math.abs(z) <= bounds.maxZ)

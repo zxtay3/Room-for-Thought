@@ -10,8 +10,8 @@ import { furnitureBounds, clampPosition } from './lib/furnitureBounds'
 import type { Project } from './lib/projectStorage'
 import DesignManager from './components/DesignManager'
 import { overlaps, hasOverlaps, findFreeFurniture, findDuplicatePosition } from './lib/collision'
-import { furnitureCatalogue } from './lib/furniture'
-import type { FurnitureKind, FurnitureItem } from './lib/furniture'
+import { furnitureCatalogue, furnitureDimensions, dimensionLimits, validDimensions } from './lib/furniture'
+import type { FurnitureKind, FurnitureItem, FurnitureDimensions } from './lib/furniture'
 import { openingError } from './lib/openings'
 import type { Opening } from './lib/openings'
 import { themes, defaultFinishes } from './lib/finishes'
@@ -21,7 +21,7 @@ import './App.css'
 const initialFurniture: FurnitureItem[] = [{ id: 'table-1', kind: 'table', x: 0, z: 0, rotation: 0 }]
 
 const initialProject: Project = {
-  version: 5, lighting:{...defaultLighting}, room: {width:4,length:3,height:2.6}, furniture:initialFurniture,
+  version: 6, lighting:{...defaultLighting}, room: {width:4,length:3,height:2.6}, furniture:initialFurniture,
   openings:[], finishes:{...defaultFinishes},
 }
 
@@ -85,10 +85,10 @@ function App() {
   const selectedItem = furniture.find((item) => item.id === selectedId)
   const [placementMessage, setPlacementMessage] = useState('')
   const [storageMessage, setStorageMessage] = useState('')
-  const bounds = furnitureBounds(roomWidth, roomLength, selectedItem?.rotation ?? 0, selectedItem?.kind ?? 'table')
+  const bounds = furnitureBounds(roomWidth, roomLength, selectedItem?.rotation ?? 0, selectedItem?.kind ?? 'table', selectedItem ? furnitureDimensions(selectedItem) : undefined)
   // Keep the room slider on its half-metre steps while fitting the table.
-  const minRoomWidth = Math.max(1, Math.ceil((Math.max(0, ...furniture.map((item) => furnitureBounds(roomWidth, roomLength, item.rotation, item.kind).spanX)) - 1e-9) / 0.5) * 0.5)
-  const minRoomLength = Math.max(1, Math.ceil((Math.max(0, ...furniture.map((item) => furnitureBounds(roomWidth, roomLength, item.rotation, item.kind).spanZ)) - 1e-9) / 0.5) * 0.5)
+  const minRoomWidth = Math.max(1, Math.ceil((Math.max(0, ...furniture.map((item) => furnitureBounds(roomWidth, roomLength, item.rotation, item.kind, furnitureDimensions(item)).spanX)) - 1e-9) / 0.5) * 0.5)
+  const minRoomLength = Math.max(1, Math.ceil((Math.max(0, ...furniture.map((item) => furnitureBounds(roomWidth, roomLength, item.rotation, item.kind, furnitureDimensions(item)).spanZ)) - 1e-9) / 0.5) * 0.5)
   const maxRoomWidth = 10
   const widthStep = 0.5
   const floorArea = roomWidth * roomLength
@@ -96,7 +96,7 @@ function App() {
   function updateLayout(width: number, length: number) {
     const error = openingError(openings, width, roomHeight)
     if (error) { setPlacementMessage(error); return }
-    const limits = furniture.map((item) => furnitureBounds(width, length, item.rotation, item.kind))
+    const limits = furniture.map((item) => furnitureBounds(width, length, item.rotation, item.kind, furnitureDimensions(item)))
     if (limits.some((limit) => !limit.fits)) {
       setPlacementMessage('Enlarge the room so every item can fit.')
       return
@@ -126,7 +126,7 @@ function App() {
   function updateSelected(changes: Partial<Pick<FurnitureItem, 'x' | 'z' | 'rotation'>>) {
     if (!selectedItem) return
     const next = { ...selectedItem, ...changes }
-    const limit = furnitureBounds(roomWidth, roomLength, next.rotation, next.kind)
+    const limit = furnitureBounds(roomWidth, roomLength, next.rotation, next.kind, furnitureDimensions(next))
     if (!limit.fits) {
       setPlacementMessage('This item cannot fit at that angle. Enlarge the room first.')
       return
@@ -150,6 +150,19 @@ function App() {
     setFurniture((previous) => [...previous, item])
     setSelectedId(item.id)
     setPlacementMessage(`${furnitureCatalogue[kind].label} added in a free position.`)
+  }
+
+  function resizeSelected(axis: keyof FurnitureDimensions, value: number) {
+    if (!selectedItem || selectedItem.kind === 'diningChair') return
+    const dimensions = {...furnitureDimensions(selectedItem),[axis]:value}
+    if (!validDimensions(selectedItem.kind,dimensions)) return
+    const next = {...selectedItem,dimensions}
+    if (!validPlacement(next,furniture,roomWidth,roomLength)) {
+      setPlacementMessage('That size would cross a wall or overlap furniture. Move the item or enlarge the room first.')
+      return
+    }
+    setFurniture(previous => previous.map(item => item.id === next.id ? next : item))
+    setPlacementMessage('Furniture dimensions updated.')
   }
 
   function duplicateSelected() {
@@ -431,6 +444,18 @@ function App() {
         </div>
         {selectedItem ? (
           <div>
+            {selectedItem.kind !== 'diningChair' ? <fieldset>
+              <legend>Furniture dimensions</legend>
+              {(['width','depth','height'] as const).map(axis => {
+                const [min,max] = dimensionLimits[selectedItem.kind as 'table' | 'chair'][axis]
+                const value = furnitureDimensions(selectedItem)[axis]
+                return <label key={axis}>
+                  {axis[0].toUpperCase()+axis.slice(1)}: {value.toFixed(2)} m
+                  <input type="range" min={min} max={max} step="0.05" value={value}
+                    onChange={event => resizeSelected(axis,Number(event.target.value))} />
+                </label>
+              })}
+            </fieldset> : <p>The leather dining chair uses its fixed source-model dimensions.</p>}
             <section className="wall-clearances" aria-label="Distances to walls">
               <h3>Wall clearances</h3>
               <dl>{wallMeasurements(selectedItem,roomWidth,roomLength).map(m => <div key={m.wall}>
