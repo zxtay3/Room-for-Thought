@@ -1,14 +1,16 @@
+import { roomViews, canStandInLayout, layoutWalkStep } from '../lib/adjacentRooms'
+import type { Project } from '../lib/projectStorage'
 import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import type { Ref } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Euler, Quaternion, Vector3 } from 'three'
 import type { FurnitureItem } from '../lib/furniture'
-import { findWalkStart, walkStep } from '../lib/walkthrough'
+import { findWalkStart } from '../lib/walkthrough'
 
 export type WalkthroughActions = { enter: () => void; resume: () => void; exit: () => void }
 export type WalkthroughStatus = { active: boolean; locked: boolean; message: string }
-type Props={actions: Ref<WalkthroughActions>;onStatus: (status: WalkthroughStatus) => void;width:number;length:number;height:number;furniture:FurnitureItem[];onActive:(active:boolean)=>void}
-export default function Walkthrough({actions,onStatus,width,length,height,furniture,onActive}:Props) {
+type Props={layoutProject:Project;activeRoomIndex:number;actions: Ref<WalkthroughActions>;onStatus: (status: WalkthroughStatus) => void;width:number;length:number;height:number;furniture:FurnitureItem[];onActive:(active:boolean)=>void}
+export default function Walkthrough({layoutProject,activeRoomIndex,actions,onStatus,width,length,height,furniture,onActive}:Props) {
   const {camera,gl}=useThree()
   const [active,setActive]=useState(false),[locked,setLocked]=useState(false),[message,setMessage]=useState('')
   const session=useRef<{position:Vector3;quaternion:Quaternion}|null>(null)
@@ -34,11 +36,17 @@ export default function Walkthrough({actions,onStatus,width,length,height,furnit
     document.addEventListener('pointerlockchange',lockChange);document.addEventListener('pointerlockerror',lockError)
     window.addEventListener('keydown',keyDown,true);window.addEventListener('keyup',keyUp);window.addEventListener('mousemove',mouse);window.addEventListener('blur',blur)
     return ()=>{exit();document.removeEventListener('pointerlockchange',lockChange);document.removeEventListener('pointerlockerror',lockError);window.removeEventListener('keydown',keyDown,true);window.removeEventListener('keyup',keyUp);window.removeEventListener('mousemove',mouse);window.removeEventListener('blur',blur)}
-  },[camera,gl,width,length,height,furniture,onActive])
+  },[camera,gl,width,length,height,furniture,layoutProject,onActive])
   function lock(){setMessage('');try{const request=gl.domElement.requestPointerLock();request?.catch(()=>setMessage('Mouse-look permission was denied. Try Resume or return to edit.'))}catch{setMessage('Mouse-look is unavailable in this browser. Return to edit to continue.')}}
   function enter(){
     if(!gl.domElement.requestPointerLock){setMessage('This browser does not support mouse-look.');return}
-    const start=findWalkStart(width,length,furniture)
+    const views=roomViews(layoutProject).rooms
+    const candidates=[views[activeRoomIndex],...views.filter(r=>r.index!==activeRoomIndex)]
+    let start: {x:number;z:number} | null = null
+    for(const room of candidates){
+      const local=findWalkStart(room.room.width,length,room.furniture)
+      if(local && canStandInLayout(local.x+room.x,local.z,layoutProject)){start={x:local.x+room.x,z:local.z};break}
+    }
     if(!start){setMessage('No free starting position found. Move furniture or enlarge the room.');return}
     session.current={position:camera.position.clone(),quaternion:camera.quaternion.clone()}
     camera.position.set(start.x,1.6,start.z);camera.quaternion.setFromEuler(new Euler(0,0,0,'YXZ'))
@@ -53,7 +61,7 @@ export default function Walkthrough({actions,onStatus,width,length,height,furnit
     const direction=camera.getWorldDirection(new Vector3());direction.y=0;direction.normalize()
     const side=new Vector3(-direction.z,0,direction.x)
     const movement=direction.multiplyScalar(forward).addScaledVector(side,right).normalize().multiplyScalar(1.5*Math.min(delta,0.1))
-    const next=walkStep(camera.position.x,camera.position.z,movement.x,movement.z,width,length,furniture)
+    const next=layoutWalkStep(camera.position.x,camera.position.z,movement.x,movement.z,layoutProject)
     camera.position.set(next.x,1.6,next.z)
   })
   useImperativeHandle(actions, () => ({ enter, resume: lock, exit: () => exitRef.current() }))

@@ -5,6 +5,7 @@ Imagine your space, then step inside. Room for Thought is a personal 3D room-pla
 ## Features
 
 - Adjustable rectangular room dimensions and cutaway walls.
+- A two-room prototype: add an aligned adjacent room with one shared wall and a connecting doorway, and walk between them.
 - Left/right door hinge selection, saved per door and undoable; the panel and swing guide mirror together. Older doors default to a left hinge.
 - Door swing clearance guides and placement checks for the fixed inward 90° swing; existing blocked designs load with a warning.
 - Multiple doors and windows on any of the four walls, with wall, size, and position controls.
@@ -80,6 +81,14 @@ Hinge sides are named from inside the room facing the selected wall. A hinge cha
 
 Door clearance uses a polygon sampled from the door panel’s closed-to-90° sweep, including panel thickness. Blue shading marks the reserved area; red/pink indicates placed furniture blocking it. Guide colours adapt to the floor brightness, with a contrasting outline. Moving, resizing, rotating, adding, or duplicating furniture checks the area, as do door and room-dimension edits. Old designs remain loadable and saveable with warnings so conflicts can be repaired. The guide is an approximate footprint check, not a building-code or accessibility assessment. PNG export omits these guides.
 
+## Two adjacent rooms
+
+Choose **Add adjacent room** above the viewport. Room 2 is placed to the right of Room 1, with a single shared wall and a centred 1 m doorway opening into Room 2. Existing openings on Room 1’s right wall must be moved or removed first. The two-room view initially opens in Floor plan.
+
+Use **Editing room** or click the other room to select which room the sidebar edits. Each room has its own width, furniture, finishes, and exterior openings. Furniture coordinates, snapping, wall measurements, and collision checks stay local to its room. Shared depth and ceiling height are locked while connected in this first version. The shared wall is reserved for the connecting door, which has a fixed position and size.
+
+Enter walkthrough from Overview and walk through the shared doorway. The viewer respects the doorway frame, open door panel, furniture, solid shared-wall sections, and outer boundary. Furniture remains in its owning room. **Remove room 2** removes its contents as one undoable edit. JSON files, design alternatives, and history include both rooms; old single-room files still load. PNG export includes the whole visible layout.
+
 ## Saving designs
 
 Use the design controls to name, duplicate, and switch between alternatives. **Save** writes a JSON design file. In browsers supporting the File System Access API, the first save chooses a file and later saves update that same file during the session. Reopening the app may require selecting the file again. **Open** imports a saved design.
@@ -102,4 +111,4 @@ Its catalogue dimensions are approximately **43.4 × 57.6 × 97.3 cm** (width ×
 
 ## Prototype limitations
 
-Rooms are rectangular rather than whole-house floor plans. Collision checks use furniture footprints, not detailed model surfaces. Walkthrough stays inside the room boundary, including at door openings. Placement searches sample candidate positions and may not find every possible fit. There is no account system or cloud design synchronisation.
+The layout is limited to one room or two aligned rectangular rooms, rather than arbitrary whole-house floor plans. Collision checks use furniture footprints, not detailed model surfaces. Walkthrough can cross the shared connecting doorway; exterior doorways remain solid boundaries. Placement searches sample candidate positions and may not find every possible fit. There is no account system or cloud design synchronisation.

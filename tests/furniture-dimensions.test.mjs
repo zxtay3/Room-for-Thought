@@ -29,16 +29,16 @@ const {defaultLighting} = await load('lighting')
 const {defaultFinishes} = await load('finishes')
 const item = {id:'table',kind:'table',x:0,z:0,rotation:0}
 const resized = {...item,dimensions:{width:2,depth:1,height:1}}
-const project = {version:8,room:{width:6,length:6,height:2.6},furniture:[resized],openings:[],finishes:defaultFinishes,lighting:defaultLighting}
+const project = {version:9,room:{width:6,length:6,height:2.6},furniture:[resized],openings:[],finishes:defaultFinishes,lighting:defaultLighting}
 
 test('custom sizes round-trip and legacy versions retain default sizes', () => {
   let text
   const storage = {setItem:(_,value)=>{text=value},getItem:()=>text}
   saveProject(storage,project)
   assert.deepEqual(loadProject(storage),project)
-  for (const version of [1,2,3,4,5,6,7]) {
+  for (const version of [1,2,3,4,5,6,7,8]) {
     const parsed=parseProject(JSON.stringify({...project,version,furniture:[item],table:item}))
-    assert.equal(parsed.version,8)
+    assert.equal(parsed.version,9)
     assert.equal(furnitureDimensions(parsed.furniture[0]).width,1.2)
   }
 })
@@ -268,4 +268,58 @@ test('multi-wall designs round-trip and wall changes undo and redo',()=>{
   state=historyReducer(state,{type:'undo'});assert.equal(state.present.openings[0].wall,'back')
   state=historyReducer(state,{type:'redo'});assert.equal(state.present.openings[0].wall,'right')
   assert.throws(()=>parseProject(JSON.stringify({...layout,room:{width:6,length:2,height:2.6},openings:[{...door,wall:'left',width:3}]})))
+})
+
+const {roomViews,selectedRoomProject,updateRoomProject,connectingDoor,canStandInLayout,layoutWalkStep}=await load('adjacentRooms')
+const twoRooms={...project,room:{width:4,length:3,height:2.6},furniture:[],openings:[],adjacent:{width:3,furniture:[],openings:[],finishes:defaultFinishes,connection:connectingDoor()}}
+test('two-room coordinates leave exactly one wall thickness and edits retain room ownership',()=>{
+  const {rooms,totalWidth}=roomViews(twoRooms)
+  assert.equal(rooms.length,2)
+  assert.equal(totalWidth,7.15)
+  assert(Math.abs((rooms[1].x-1.5)-(rooms[0].x+2)-WALL_THICKNESS)<1e-9)
+  const edited=updateRoomProject(twoRooms,1,p=>({...p,furniture:[item],room:{...p.room,width:3.5}}))
+  assert.equal(edited.furniture.length,0)
+  assert.equal(edited.adjacent.furniture[0].id,item.id)
+  assert.equal(edited.adjacent.width,3.5)
+  assert.equal(selectedRoomProject(edited,1).room.width,3.5)
+  assert.equal(selectedRoomProject(edited,1).openings.at(-1).id,'shared-connecting-door')
+  assert.equal(edited.adjacent.openings.length,0)
+})
+test('walkthrough crosses the shared doorway in both directions but not solid walls or the door panel',()=>{
+  const {rooms}=roomViews(twoRooms)
+  const wallX=rooms[1].x-twoRooms.adjacent.width/2-WALL_THICKNESS/2
+  assert(canStandInLayout(wallX,0,twoRooms))
+  const crossed=layoutWalkStep(wallX-.8,0,1.6,0,twoRooms)
+  assert(crossed.x>wallX+.7)
+  const returned=layoutWalkStep(crossed.x,0,-1.6,0,twoRooms)
+  assert(returned.x<wallX-.7)
+  const blocked=layoutWalkStep(wallX-.8,1,1.6,0,twoRooms)
+  assert(blocked.x<wallX-.3)
+  assert(!canStandInLayout(wallX,.35,twoRooms))
+  assert(!canStandInLayout(wallX+.5,.45,twoRooms))
+  assert(!canStandInLayout(0,1.4,twoRooms))
+  const obstructed={...twoRooms,adjacent:{...twoRooms.adjacent,furniture:[{...item,x:-1,z:0}]}}
+  assert(!canStandInLayout(rooms[1].x-1,0,obstructed))
+})
+test('two rooms and shared door save together and add/remove/edit operations undo atomically',()=>{
+  assert.deepEqual(parseProject(JSON.stringify(twoRooms)),twoRooms)
+  let text
+  saveProject({setItem:(_,value)=>{text=value}},twoRooms)
+  assert.deepEqual(parseProject(text),twoRooms)
+  let state=createHistory({...project,furniture:[]})
+  state=historyReducer(state,{type:'edit',update:()=>twoRooms})
+  state=historyReducer(state,{type:'undo'});assert.equal(state.present.adjacent,undefined)
+  state=historyReducer(state,{type:'redo'});assert.deepEqual(state.present,twoRooms)
+  state=historyReducer(state,{type:'edit',update:p=>updateRoomProject(p,1,r=>({...r,furniture:[item]}))})
+  assert.equal(state.present.adjacent.furniture.length,1)
+  state=historyReducer(state,{type:'undo'});assert.equal(state.present.adjacent.furniture.length,0)
+  state=historyReducer(state,{type:'edit',update:p=>{const next={...p};delete next.adjacent;return next}})
+  state=historyReducer(state,{type:'undo'});assert.deepEqual(state.present,twoRooms)
+})
+test('malformed adjacent rooms and duplicate shared-wall openings are rejected',()=>{
+  assert.throws(()=>parseProject(JSON.stringify({...twoRooms,adjacent:{...twoRooms.adjacent,width:0}})))
+  assert.throws(()=>parseProject(JSON.stringify({...twoRooms,openings:[{...door,wall:'right'}]})))
+  assert.throws(()=>parseProject(JSON.stringify({...twoRooms,adjacent:{...twoRooms.adjacent,openings:[{...door,wall:'left'}]}})))
+  assert.throws(()=>parseProject(JSON.stringify({...twoRooms,adjacent:{...twoRooms.adjacent,connection:{...connectingDoor(),width:.4}}})))
+  assert.throws(()=>parseProject(JSON.stringify({...twoRooms,adjacent:{...twoRooms.adjacent,furniture:[{...item,x:10}]}})))
 })

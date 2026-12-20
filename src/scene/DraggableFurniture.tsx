@@ -14,6 +14,8 @@ import Chair from './Chair'
 import ModelChair from './ModelChair'
 
 type Props = {
+  originX: number
+  roomIndex: number
   openings: Opening[]
   cleanRender: boolean
   showMeasurements: boolean
@@ -26,7 +28,7 @@ type Props = {
   onFeedback: (text: string) => void
 }
 type Preview = { item: FurnitureItem; valid: boolean }
-export default function DraggableFurniture({openings,cleanRender,showMeasurements,snapEnabled,gridSize,enabled,furniture,width,length,revision,selectedId,onSelect,onMove,onFeedback}: Props) {
+export default function DraggableFurniture({originX,roomIndex,openings,cleanRender,showMeasurements,snapEnabled,gridSize,enabled,furniture,width,length,revision,selectedId,onSelect,onMove,onFeedback}: Props) {
   const { camera, gl, scene, controls } = useThree()
   const [preview,setPreview] = useState<Preview | null>(null)
   useEffect(() => {
@@ -65,12 +67,15 @@ export default function DraggableFurniture({openings,cleanRender,showMeasurement
       const hit = ray.intersectObjects(scene.children,true).find(h => visible(h.object))
       let node: Object3D | null = hit?.object ?? null
       while (node && !node.userData.furnitureId) node=node.parent
+      let owner: Object3D | null = node
+      while(owner && owner.userData.roomIndex === undefined) owner=owner.parent
+      if(owner?.userData.roomIndex !== roomIndex)return
       const item=furniture.find(i => i.id === node?.userData.furnitureId)
       if (!item || !ray.ray.intersectPlane(floor,point)) return
       event.preventDefault(); event.stopImmediatePropagation()
       suppressClick = true
       drag={item,pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,
-        offsetX:point.x-item.x,offsetZ:point.z-item.z,active:false,enabled:orbit?.enabled ?? true,candidate:null}
+        offsetX:point.x-originX-item.x,offsetZ:point.z-item.z,active:false,enabled:orbit?.enabled ?? true,candidate:null}
       if (orbit) orbit.enabled=false
       canvas.setPointerCapture(event.pointerId)
       onSelect(item.id)
@@ -82,7 +87,7 @@ export default function DraggableFurniture({openings,cleanRender,showMeasurement
       drag.active=true
       rayAt(event)
       if (!ray.ray.intersectPlane(floor,point)) { drag.candidate=null; return }
-      const item={...drag.item,x:point.x-drag.offsetX,z:point.z-drag.offsetZ}
+      const item={...drag.item,x:point.x-originX-drag.offsetX,z:point.z-drag.offsetZ}
       if (snapEnabled) {
         item.x = snapToGrid(item.x,gridSize)
         item.z = snapToGrid(item.z,gridSize)
@@ -131,7 +136,7 @@ export default function DraggableFurniture({openings,cleanRender,showMeasurement
       window.removeEventListener('keydown',key)
       window.removeEventListener('blur',blur)
     }
-  },[openings,snapEnabled,gridSize,enabled,camera,gl,scene,controls,furniture,width,length,revision,onSelect,onMove,onFeedback])
+  },[originX,roomIndex,openings,snapEnabled,gridSize,enabled,camera,gl,scene,controls,furniture,width,length,revision,onSelect,onMove,onFeedback])
   const measuredItem = preview?.item.id === selectedId ? preview.item : furniture.find(item => item.id === selectedId)
   return <>{furniture.map(item => {
     const moving=!cleanRender && preview?.item.id===item.id ? preview : null

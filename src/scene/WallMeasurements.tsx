@@ -2,20 +2,25 @@ import { useRef } from 'react'
 import { Html } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Vector3 } from 'three'
+import type { Group } from 'three'
 import { wallMeasurements, formatClearance } from '../lib/measurements'
 import type { FurnitureItem } from '../lib/furniture'
 
 // Draw dimensions in screen space so room geometry cannot cover them.
 export default function WallMeasurements({item,width,length}:{item:FurnitureItem;width:number;length:number}) {
   const {size} = useThree()
+  const anchor = useRef<Group>(null)
   const svg = useRef<SVGSVGElement>(null)
   const measurements = wallMeasurements(item,width,length)
   useFrame(({camera,size}) => {
     const root = svg.current
     if (!root) return
     camera.updateMatrixWorld()
+    anchor.current?.updateWorldMatrix(true,false)
     const project = (point: [number,number,number]) => {
-      const p = new Vector3(...point).project(camera)
+      const p = new Vector3(...point)
+      if(anchor.current)p.applyMatrix4(anchor.current.matrixWorld)
+      p.project(camera)
       return [(p.x+1)*size.width/2, (1-p.y)*size.height/2]
     }
     measurements.forEach((m,index) => {
@@ -32,7 +37,7 @@ export default function WallMeasurements({item,width,length}:{item:FurnitureItem
       group.children[1].setAttribute('transform',`translate(${x},${y})`)
     })
   })
-  return <Html fullscreen calculatePosition={(_object,_camera,viewport) => [viewport.width/2,viewport.height/2]}
+  return <group ref={anchor}><Html fullscreen calculatePosition={(_object,_camera,viewport) => [viewport.width/2,viewport.height/2]}
     style={{pointerEvents:'none'}} zIndexRange={[20,20]}>
     <svg ref={svg} width={size.width} height={size.height} className="wall-measurement-overlay" aria-label="Selected furniture wall clearances">
       {measurements.map(m => <g key={m.wall} fill="none" stroke={m.distance < -.005 ? '#b42318' : '#174f83'}>
@@ -43,5 +48,5 @@ export default function WallMeasurements({item,width,length}:{item:FurnitureItem
         </g>
       </g>)}
     </svg>
-  </Html>
+  </Html></group>
 }

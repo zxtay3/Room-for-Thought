@@ -13,7 +13,8 @@ import type { FurnitureItem } from './furniture'
 export const PROJECT_KEY = 'interior-design-project'
 
 export type Project = {
-  version: 8
+  version: 9
+  adjacent?: {width:number; furniture:FurnitureItem[]; finishes:Finishes; openings:Opening[]; connection:Opening}
   room: { width: number; length: number; height: number }
   lighting: Lighting
   finishes: Finishes
@@ -31,7 +32,7 @@ function isNumber(value: unknown): value is number {
 
 export function parseProject(text: string): Project {
   const value: unknown = JSON.parse(text)
-  if (!isRecord(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5 && value.version !== 6 && value.version !== 7 && value.version !== 8)) {
+  if (!isRecord(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5 && value.version !== 6 && value.version !== 7 && value.version !== 8 && value.version !== 9)) {
     throw new Error('This save has an unsupported format.')
   }
   const { room } = value
@@ -60,7 +61,7 @@ export function parseProject(text: string): Project {
     }
     ids.add(id)
     let dimensions: FurnitureDimensions | undefined
-    if ((value.version === 6 || value.version === 7 || value.version === 8) && item.dimensions !== undefined) {
+    if ((value.version === 6 || value.version === 7 || value.version === 8 || value.version === 9) && item.dimensions !== undefined) {
       const d = item.dimensions
       if (!isRecord(d) || !isNumber(d.width) || !isNumber(d.depth) || !isNumber(d.height)) {
         throw new Error('Invalid furniture dimensions.')
@@ -83,7 +84,21 @@ export function parseProject(text: string): Project {
   if (error) throw new Error(error)
   const finishes = value.version >= 4 ? parseFinishes(value.finishes) : { ...defaultFinishes }
   const lighting = value.version >= 5 ? parseLighting(value.lighting) : {...defaultLighting}
-  return { version: 8, lighting, finishes, openings:openings.map(o => o.kind === 'door' ? {...o,hingeSide:o.hingeSide ?? 'left'} : o), room: { width, length, height }, furniture }
+  let adjacent: Project['adjacent']
+  if(value.version===9 && value.adjacent!==undefined) {
+    const a=value.adjacent
+    if(!isRecord(a)||!isNumber(a.width)||!isRecord(a.connection))throw new Error('Invalid adjacent room.')
+    const connection=a.connection as unknown as Opening
+    if(connection.id!=='shared-connecting-door'||connection.kind!=='door'||connection.wall!=='left'
+      ||connection.width<.9||connection.height<2||connection.offset!==0)throw new Error('Invalid connecting doorway.')
+    if(!Array.isArray(a.openings)||a.openings.some(o=>!isRecord(o)||o.wall==='left'||o.id===connection.id)
+      ||openings.some(o=>o.wall==='right'))throw new Error('The shared wall is reserved for the connecting doorway.')
+    const second=parseProject(JSON.stringify({version:8,room:{width:a.width,length,height},furniture:a.furniture,
+      finishes:a.finishes,lighting,openings:[...a.openings,connection]}))
+    adjacent={width:a.width,furniture:second.furniture,finishes:second.finishes,
+      openings:second.openings.filter(o=>o.id!==connection.id),connection:second.openings.find(o=>o.id===connection.id)!}
+  }
+  return { version: 9, ...(adjacent ? {adjacent} : {}), lighting, finishes, openings:openings.map(o => o.kind === 'door' ? {...o,hingeSide:o.hingeSide ?? 'left'} : o), room: { width, length, height }, furniture }
 }
 
 export function saveProject(storage: Pick<Storage, 'setItem'>, project: Project) {
