@@ -1,3 +1,6 @@
+import ImageExporter from './ImageExporter'
+import type { ImageExportActions } from './ImageExporter'
+import { useState } from 'react'
 import FloorGrid from './FloorGrid'
 import Walkthrough from './Walkthrough'
 import type { WalkthroughActions, WalkthroughStatus } from './Walkthrough'
@@ -13,6 +16,7 @@ import DraggableFurniture from './DraggableFurniture'
 import type { FurnitureItem } from '../lib/furniture'
 
 type RoomSceneProps = {
+    imageExporter: Ref<ImageExportActions>
     snapEnabled: boolean
     gridSize: number
     floorPlan: boolean
@@ -35,11 +39,12 @@ type RoomSceneProps = {
 }
 
 export default function RoomScene({
-    snapEnabled, gridSize, floorPlan, walking, walkthrough, onWalkStatus, onWalking, width, length, height, cutaway, openings, finishes, lighting, furniture, selectedId, onSelect, onMove, onFeedback,
+    imageExporter, snapEnabled, gridSize, floorPlan, walking, walkthrough, onWalkStatus, onWalking, width, length, height, cutaway, openings, finishes, lighting, furniture, selectedId, onSelect, onMove, onFeedback,
 }: RoomSceneProps) {
+    const [capturing,setCapturing] = useState(false)
     return (
         <div className="room-canvas">
-            <Canvas shadows onPointerMissed={() => { if (!walking) onSelect(null) }} camera={{ position: [8, 10, 8], fov: 50 }}>
+            <Canvas shadows onPointerMissed={() => { if (!walking && !capturing) onSelect(null) }} camera={{ position: [8, 10, 8], fov: 50 }}>
                 <color attach="background" args={['#edf1f5']} />
 
                 <RoomLighting width={width} length={length} height={height} lighting={lighting} />
@@ -54,12 +59,13 @@ export default function RoomScene({
                     finishes={finishes}
                 />
 
-                {snapEnabled && !walking && <FloorGrid width={width} length={length} spacing={gridSize} />}
-                <DraggableFurniture showMeasurements={floorPlan && !walking} snapEnabled={snapEnabled} gridSize={gridSize} enabled={!walking} furniture={furniture} width={width} length={length}
-                    revision={JSON.stringify({height,openings,finishes})} selectedId={selectedId}
+                {snapEnabled && !walking && !capturing && <FloorGrid width={width} length={length} spacing={gridSize} />}
+                <DraggableFurniture cleanRender={capturing} showMeasurements={floorPlan && !walking && !capturing} snapEnabled={snapEnabled} gridSize={gridSize} enabled={!walking && !capturing} furniture={furniture} width={width} length={length}
+                    revision={JSON.stringify({height,openings,finishes})} selectedId={capturing ? null : selectedId}
                     onSelect={onSelect} onMove={onMove} onFeedback={onFeedback} />
 
-                <ViewCamera floorPlan={floorPlan} walking={walking} width={width} length={length} height={height} />
+                <ViewCamera floorPlan={floorPlan} walking={walking || capturing} width={width} length={length} height={height} />
+                <ImageExporter actions={imageExporter} capturing={capturing} onCapturing={setCapturing} />
                 <Walkthrough actions={walkthrough} onStatus={onWalkStatus} width={width} length={length} height={height} furniture={furniture} onActive={onWalking} />
             </Canvas>
             {walking && <div className="walkthrough-overlay"><span className="walkthrough-crosshair" aria-hidden="true">+</span></div>}

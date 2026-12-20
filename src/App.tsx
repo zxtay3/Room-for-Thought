@@ -1,3 +1,5 @@
+import type { ImageExportActions } from './scene/ImageExporter'
+import { downloadPng } from './lib/imageExport'
 import FurnitureSlider from './components/FurnitureSlider'
 import { numericFurnitureEdit } from './lib/numericEdit'
 import type { FurnitureField } from './lib/numericEdit'
@@ -77,6 +79,9 @@ function App() {
     && theme.finishes.floorColor === finishes.floorColor
     && theme.finishes.floorRoughness === finishes.floorRoughness)?.[0]
   const [openingMessage, setOpeningMessage] = useState('')
+  const imageExporter = useRef<ImageExportActions>(null)
+  const [exporting,setExporting] = useState(false)
+  const [exportMessage,setExportMessage] = useState('')
   const walkthrough = useRef<WalkthroughActions>(null)
   const [snapEnabled,setSnapEnabled] = useState(false)
   const [gridSize,setGridSize] = useState(0.25)
@@ -153,6 +158,19 @@ function App() {
     setFurniture((previous) => [...previous, item])
     setSelectedId(item.id)
     setPlacementMessage(`${furnitureCatalogue[kind].label} added in a free position.`)
+  }
+
+  async function exportImage() {
+    if (walking || exporting || !imageExporter.current) return
+    const view = floorPlan ? 'floor-plan' : 'overview'
+    setExporting(true);setExportMessage('Preparing PNG…')
+    try {
+      const blob = await imageExporter.current.capture()
+      downloadPng(blob,`room-for-thought-${view}.png`)
+      setExportMessage('PNG download started.')
+    } catch (error) {
+      setExportMessage(error instanceof Error ? error.message : 'Image export failed. Please try again.')
+    } finally {setExporting(false)}
   }
 
   function commitNumeric(field: FurnitureField, value: number): string | null {
@@ -391,9 +409,10 @@ function App() {
           <div className="viewport-toolbar">
             <div><strong>Room preview</strong><span>{roomWidth.toFixed(1)} × {roomLength.toFixed(1)} m · {floorArea.toFixed(1)} m²</span></div>
         <div className="view-actions">
-          <button type="button" aria-pressed={!floorPlan && !walking} onClick={() => {walkthrough.current?.exit();setFloorPlan(false)}}>Overview</button>
-          <button type="button" aria-pressed={floorPlan} onClick={() => {walkthrough.current?.exit();setFloorPlan(true)}}>Floor plan</button>
-          <button type="button" disabled={floorPlan} title={floorPlan ? 'Switch to Overview to enter walkthrough' : undefined} aria-pressed={walking}
+          <button type="button" disabled={walking || exporting} onClick={exportImage}>{exporting ? 'Exporting…' : 'Export image'}</button>
+          <button type="button" disabled={exporting} aria-pressed={!floorPlan && !walking} onClick={() => {walkthrough.current?.exit();setFloorPlan(false)}}>Overview</button>
+          <button type="button" disabled={exporting} aria-pressed={floorPlan} onClick={() => {walkthrough.current?.exit();setFloorPlan(true)}}>Floor plan</button>
+          <button type="button" disabled={floorPlan || exporting} title={floorPlan ? 'Switch to Overview to enter walkthrough' : undefined} aria-pressed={walking}
             onClick={() => walking ? walkthrough.current?.resume() : walkthrough.current?.enter()}>{walking ? 'Resume mouse-look' : 'Enter walkthrough'}</button>
         <label>
           <input
@@ -416,6 +435,7 @@ function App() {
           </div>
           <div className="viewport-stage">
           <RoomScene
+            imageExporter={imageExporter}
             snapEnabled={snapEnabled} gridSize={gridSize}
             floorPlan={floorPlan} walking={walking} walkthrough={walkthrough} onWalking={setWalking} onWalkStatus={setWalkStatus}
             width={roomWidth}
@@ -434,6 +454,7 @@ function App() {
           </div>
           <div className="viewport-footer">
             <p>{walking ? 'WASD / arrows to walk · Mouse to look · Esc releases mouse · Overview returns to editing' : floorPlan ? 'Drag furniture to move · Drag empty floor to pan · Scroll to zoom · Esc cancels dragging' : 'Drag furniture to move · Drag the room to orbit · Scroll to zoom · Esc to cancel'}</p>
+            {exportMessage && <p role="status">{exportMessage}</p>}
             {walkStatus.message && <p role="status">{walkStatus.message}</p>}
             <p className="placement-status" role="status">{placementMessage || 'Green footprint: valid placement. Red footprint: blocked.'}</p>
           </div>

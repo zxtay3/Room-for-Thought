@@ -15,6 +15,7 @@ Imagine your space, then step inside. Room for Thought is a personal 3D room-pla
 - Perspective overview, orthographic floor plan, and eye-level walkthrough views. The floor plan shows only the usable interior floor, with an outline marking its placement boundary.
 - Colour presets, custom finishes, and adjustable lighting and shadows.
 - Snapshot-based undo and redo, with up to 50 edits.
+- PNG export of the current Overview or Floor plan, without measurement overlays, grid guides, or selection highlights.
 - Named design alternatives, duplication, and switching.
 - JSON file saving and opening, alongside a browser-local design library.
 
@@ -34,7 +35,7 @@ Open the local URL printed by Vite, usually `http://localhost:5173`. If the deve
 ```bash
 npm run build    # Type-check and build into dist/
 npm run lint     # Run ESLint
-node --test tests/furniture-dimensions.test.mjs # Dimension regression checks
+node --test tests/*.test.mjs # Regression checks
 npm run preview  # Serve the built app locally, after building
 ```
 
@@ -66,6 +67,10 @@ Wall clearances measure the rotated rectangular footprint against the room’s l
 Exact numeric inputs sit beside the furniture dimension, position, and rotation sliders. Enter or leaving a field validates and applies one undoable edit; Escape cancels. Invalid numbers, unsupported sizes, overlaps, and wall crossings leave the item unchanged. Numeric entries are not rounded to slider steps or the snapping grid.
 
 Dimension sliders resize the selected basic table or chair around its existing centre. Resizes that overlap furniture or cross the room boundary are rejected. Chair seat height scales with total height. Duplicates retain custom dimensions; older saves use the catalogue defaults.
+
+## Export an image
+
+Choose **Export image** above the room in Overview or Floor plan. The PNG uses the current camera, cutaway setting, lighting, and canvas resolution. It captures placed furniture with its normal materials, excluding selection highlights, drag previews, measurement overlays, grid guides, and editor controls. Floor-plan boundary outlines remain visible. Your selection, grid preference, design data, and undo history are preserved. Export is disabled in walkthrough. This downloads a picture; use JSON saving to keep an editable design.
 
 ## Saving designs
 

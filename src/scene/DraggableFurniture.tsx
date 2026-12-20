@@ -12,6 +12,7 @@ import Chair from './Chair'
 import ModelChair from './ModelChair'
 
 type Props = {
+  cleanRender: boolean
   showMeasurements: boolean
   snapEnabled: boolean
   gridSize: number
@@ -22,7 +23,7 @@ type Props = {
   onFeedback: (text: string) => void
 }
 type Preview = { item: FurnitureItem; valid: boolean }
-export default function DraggableFurniture({showMeasurements,snapEnabled,gridSize,enabled,furniture,width,length,revision,selectedId,onSelect,onMove,onFeedback}: Props) {
+export default function DraggableFurniture({cleanRender,showMeasurements,snapEnabled,gridSize,enabled,furniture,width,length,revision,selectedId,onSelect,onMove,onFeedback}: Props) {
   const { camera, gl, scene, controls } = useThree()
   const [preview,setPreview] = useState<Preview | null>(null)
   useEffect(() => {
@@ -130,7 +131,7 @@ export default function DraggableFurniture({showMeasurements,snapEnabled,gridSiz
   },[snapEnabled,gridSize,enabled,camera,gl,scene,controls,furniture,width,length,revision,onSelect,onMove,onFeedback])
   const measuredItem = preview?.item.id === selectedId ? preview.item : furniture.find(item => item.id === selectedId)
   return <>{furniture.map(item => {
-    const moving=preview?.item.id===item.id ? preview : null
+    const moving=!cleanRender && preview?.item.id===item.id ? preview : null
     const displayed=moving?.item ?? item
     const dimensions=furnitureDimensions(item)
     return <group key={item.id} userData={{furnitureId:item.id}}
