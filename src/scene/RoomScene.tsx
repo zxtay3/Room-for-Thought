@@ -55,7 +55,7 @@ export default function RoomScene({
                 />
 
                 {snapEnabled && !walking && <FloorGrid width={width} length={length} spacing={gridSize} />}
-                <DraggableFurniture snapEnabled={snapEnabled} gridSize={gridSize} enabled={!walking} furniture={furniture} width={width} length={length}
+                <DraggableFurniture showMeasurements={floorPlan && !walking} snapEnabled={snapEnabled} gridSize={gridSize} enabled={!walking} furniture={furniture} width={width} length={length}
                     revision={JSON.stringify({height,openings,finishes})} selectedId={selectedId}
                     onSelect={onSelect} onMove={onMove} onFeedback={onFeedback} />
 

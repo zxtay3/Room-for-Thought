@@ -1,3 +1,4 @@
+import { wallMeasurements, formatClearance } from './lib/measurements'
 import type { WalkthroughActions, WalkthroughStatus } from './scene/Walkthrough'
 import FurnitureCatalogue from './components/FurnitureCatalogue'
 import { defaultLighting } from './lib/lighting'
@@ -430,6 +431,13 @@ function App() {
         </div>
         {selectedItem ? (
           <div>
+            <section className="wall-clearances" aria-label="Distances to walls">
+              <h3>Wall clearances</h3>
+              <dl>{wallMeasurements(selectedItem,roomWidth,roomLength).map(m => <div key={m.wall}>
+                <dt>{m.wall}</dt><dd>{formatClearance(m.distance)}</dd>
+              </div>)}</dl>
+              <p>From the rotated footprint to each wall. Floor-plan labels follow the drag preview; these values show the placed item.</p>
+            </section>
             <label>
               Position X: {selectedItem.x.toFixed(1)} m
               <input type="range" min={-bounds.maxX} max={bounds.maxX} step="any"

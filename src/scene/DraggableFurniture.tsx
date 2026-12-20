@@ -1,3 +1,4 @@
+import WallMeasurements from './WallMeasurements'
 import { snapToGrid } from '../lib/grid'
 import { useEffect, useState } from 'react'
 import { useThree } from '@react-three/fiber'
@@ -11,6 +12,7 @@ import Chair from './Chair'
 import ModelChair from './ModelChair'
 
 type Props = {
+  showMeasurements: boolean
   snapEnabled: boolean
   gridSize: number
   enabled: boolean
@@ -20,7 +22,7 @@ type Props = {
   onFeedback: (text: string) => void
 }
 type Preview = { item: FurnitureItem; valid: boolean }
-export default function DraggableFurniture({snapEnabled,gridSize,enabled,furniture,width,length,revision,selectedId,onSelect,onMove,onFeedback}: Props) {
+export default function DraggableFurniture({showMeasurements,snapEnabled,gridSize,enabled,furniture,width,length,revision,selectedId,onSelect,onMove,onFeedback}: Props) {
   const { camera, gl, scene, controls } = useThree()
   const [preview,setPreview] = useState<Preview | null>(null)
   useEffect(() => {
@@ -126,6 +128,7 @@ export default function DraggableFurniture({snapEnabled,gridSize,enabled,furnitu
       window.removeEventListener('blur',blur)
     }
   },[snapEnabled,gridSize,enabled,camera,gl,scene,controls,furniture,width,length,revision,onSelect,onMove,onFeedback])
+  const measuredItem = preview?.item.id === selectedId ? preview.item : furniture.find(item => item.id === selectedId)
   return <>{furniture.map(item => {
     const moving=preview?.item.id===item.id ? preview : null
     const displayed=moving?.item ?? item
@@ -140,5 +143,7 @@ export default function DraggableFurniture({snapEnabled,gridSize,enabled,furnitu
         <meshBasicMaterial color={moving.valid ? '#22c55e' : '#ef4444'} transparent opacity={0.65} depthWrite={false} />
       </mesh>}
     </group>
-  })}</>
+  })}
+    {showMeasurements && measuredItem && <WallMeasurements item={measuredItem} width={width} length={length} />}
+  </>
 }

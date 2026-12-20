@@ -10,6 +10,7 @@ Imagine your space, then step inside. Room for Thought is a personal 3D room-pla
 - Furniture selection, dragging, rotation, duplication, and deletion.
 - Optional 10 cm, 25 cm, or 50 cm grid snapping while dragging, with a matching floor grid.
 - Room-boundary and furniture-overlap checks, with valid/invalid drag previews.
+- Four-wall clearances for selected furniture, with dimension lines and live drag labels in floor-plan view.
 - Perspective overview, orthographic floor plan, and eye-level walkthrough views.
 - Colour presets, custom finishes, and adjustable lighting and shadows.
 - Snapshot-based undo and redo, with up to 50 edits.
@@ -57,6 +58,8 @@ npm run preview  # Serve the built app locally, after building
 A green drag footprint indicates valid placement; red indicates an overlap or room-boundary violation. Invalid drops leave the original item in place. View changes do not modify the saved layout.
 
 Snapping rounds the furniture footprint centre on X/Z before collision checks. It works in Overview and Floor plan; existing items do not move when enabled. Position sliders remain free for fine adjustments. Grid settings are session-only editor preferences and are not stored in design files.
+
+Wall clearances measure the rotated rectangular footprint against the room’s left, right, back, and front boundaries, including openings. They do not measure gaps to other furniture or detailed model surfaces. All four lines appear for a selected item in Floor plan; the side panel shows placed-item values in any view. Negative preview values indicate an item outside the room.
 
 ## Saving designs
 

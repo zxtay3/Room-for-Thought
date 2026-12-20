@@ -93,3 +93,11 @@ p[role='status']:empty { display:none; }
 .view-actions label { margin-left:4px; }
 
 .view-actions select { border:1px solid var(--border); border-radius:6px; padding:6px; background:white; color:inherit; font:inherit; }
+
+.wall-measurement-label { display:block; white-space:nowrap; background:rgba(255,255,255,.94); border:1px solid #bdccdb; border-radius:4px; padding:3px 5px; font-size:11px; font-weight:600; pointer-events:none; user-select:none; }
+.wall-clearances { margin-top:16px; padding:12px; background:#f3f6f9; border-radius:8px; }
+.wall-clearances h3 { font-size:12px; }
+.wall-clearances dl { margin:8px 0 0; }
+.wall-clearances dl > div { display:flex; justify-content:space-between; gap:8px; padding:3px 0; }
+.wall-clearances dd { margin:0; font-variant-numeric:tabular-nums; }
+.editor-panel .wall-clearances p { font-size:11px; }
