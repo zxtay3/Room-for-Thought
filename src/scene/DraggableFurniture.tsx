@@ -1,3 +1,4 @@
+import { snapToGrid } from '../lib/grid'
 import { useEffect, useState } from 'react'
 import { useThree } from '@react-three/fiber'
 import { Plane, Raycaster, Vector2, Vector3 } from 'three'
@@ -10,6 +11,8 @@ import Chair from './Chair'
 import ModelChair from './ModelChair'
 
 type Props = {
+  snapEnabled: boolean
+  gridSize: number
   enabled: boolean
   furniture: FurnitureItem[]; width: number; length: number; revision: string
   selectedId: string | null; onSelect: (id: string | null) => void
@@ -17,7 +20,7 @@ type Props = {
   onFeedback: (text: string) => void
 }
 type Preview = { item: FurnitureItem; valid: boolean }
-export default function DraggableFurniture({enabled,furniture,width,length,revision,selectedId,onSelect,onMove,onFeedback}: Props) {
+export default function DraggableFurniture({snapEnabled,gridSize,enabled,furniture,width,length,revision,selectedId,onSelect,onMove,onFeedback}: Props) {
   const { camera, gl, scene, controls } = useThree()
   const [preview,setPreview] = useState<Preview | null>(null)
   useEffect(() => {
@@ -74,6 +77,10 @@ export default function DraggableFurniture({enabled,furniture,width,length,revis
       rayAt(event)
       if (!ray.ray.intersectPlane(floor,point)) { drag.candidate=null; return }
       const item={...drag.item,x:point.x-drag.offsetX,z:point.z-drag.offsetZ}
+      if (snapEnabled) {
+        item.x = snapToGrid(item.x,gridSize)
+        item.z = snapToGrid(item.z,gridSize)
+      }
       drag.candidate={item,valid:validPlacement(item,furniture,width,length)}
       setPreview(drag.candidate)
       canvas.style.cursor='grabbing'
@@ -118,7 +125,7 @@ export default function DraggableFurniture({enabled,furniture,width,length,revis
       window.removeEventListener('keydown',key)
       window.removeEventListener('blur',blur)
     }
-  },[enabled,camera,gl,scene,controls,furniture,width,length,revision,onSelect,onMove,onFeedback])
+  },[snapEnabled,gridSize,enabled,camera,gl,scene,controls,furniture,width,length,revision,onSelect,onMove,onFeedback])
   return <>{furniture.map(item => {
     const moving=preview?.item.id===item.id ? preview : null
     const displayed=moving?.item ?? item

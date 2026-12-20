@@ -74,6 +74,8 @@ function App() {
     && theme.finishes.floorRoughness === finishes.floorRoughness)?.[0]
   const [openingMessage, setOpeningMessage] = useState('')
   const walkthrough = useRef<WalkthroughActions>(null)
+  const [snapEnabled,setSnapEnabled] = useState(false)
+  const [gridSize,setGridSize] = useState(0.25)
   const [floorPlan,setFloorPlan] = useState(false)
   const [walking,setWalking] = useState(false)
   const [walkStatus,setWalkStatus] = useState<WalkthroughStatus>({active:false,locked:false,message:''})
@@ -377,10 +379,17 @@ function App() {
           />
           Cutaway view
         </label>
+        <label><input type="checkbox" checked={snapEnabled} disabled={walking} onChange={event => setSnapEnabled(event.target.checked)} />Snap to grid</label>
+        <label>Grid spacing
+          <select value={gridSize} disabled={!snapEnabled || walking} onChange={event => setGridSize(Number(event.target.value))}>
+            <option value={0.1}>10 cm</option><option value={0.25}>25 cm</option><option value={0.5}>50 cm</option>
+          </select>
+        </label>
         </div>
           </div>
           <div className="viewport-stage">
           <RoomScene
+            snapEnabled={snapEnabled} gridSize={gridSize}
             floorPlan={floorPlan} walking={walking} walkthrough={walkthrough} onWalking={setWalking} onWalkStatus={setWalkStatus}
             width={roomWidth}
             length={roomLength}

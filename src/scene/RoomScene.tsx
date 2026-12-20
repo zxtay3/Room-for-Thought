@@ -1,3 +1,4 @@
+import FloorGrid from './FloorGrid'
 import Walkthrough from './Walkthrough'
 import type { WalkthroughActions, WalkthroughStatus } from './Walkthrough'
 import RoomLighting from './RoomLighting'
@@ -12,6 +13,8 @@ import DraggableFurniture from './DraggableFurniture'
 import type { FurnitureItem } from '../lib/furniture'
 
 type RoomSceneProps = {
+    snapEnabled: boolean
+    gridSize: number
     floorPlan: boolean
     walking: boolean
     walkthrough: Ref<WalkthroughActions>
@@ -32,7 +35,7 @@ type RoomSceneProps = {
 }
 
 export default function RoomScene({
-    floorPlan, walking, walkthrough, onWalkStatus, onWalking, width, length, height, cutaway, openings, finishes, lighting, furniture, selectedId, onSelect, onMove, onFeedback,
+    snapEnabled, gridSize, floorPlan, walking, walkthrough, onWalkStatus, onWalking, width, length, height, cutaway, openings, finishes, lighting, furniture, selectedId, onSelect, onMove, onFeedback,
 }: RoomSceneProps) {
     return (
         <div className="room-canvas">
@@ -51,7 +54,8 @@ export default function RoomScene({
                     finishes={finishes}
                 />
 
-                <DraggableFurniture enabled={!walking} furniture={furniture} width={width} length={length}
+                {snapEnabled && !walking && <FloorGrid width={width} length={length} spacing={gridSize} />}
+                <DraggableFurniture snapEnabled={snapEnabled} gridSize={gridSize} enabled={!walking} furniture={furniture} width={width} length={length}
                     revision={JSON.stringify({height,openings,finishes})} selectedId={selectedId}
                     onSelect={onSelect} onMove={onMove} onFeedback={onFeedback} />
 

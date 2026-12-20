@@ -91,3 +91,5 @@ p[role='status']:empty { display:none; }
 .viewport-toolbar { flex-wrap:wrap; }
 .view-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
 .view-actions label { margin-left:4px; }
+
+.view-actions select { border:1px solid var(--border); border-radius:6px; padding:6px; background:white; color:inherit; font:inherit; }
