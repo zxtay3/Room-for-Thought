@@ -11,7 +11,7 @@ export default function OpeningWall({selectedOpeningId,onOpeningSelect,width,hei
       <boxGeometry args={[p.width,p.height,thickness]} />
       <meshStandardMaterial color={wallColor} />
     </mesh>)}
-    {openings.map(o => <group key={o.id} position={[o.offset,o.sillHeight,0]} onClick={event=>{
+    {openings.map(o => <group key={o.id} userData={{openingId:o.id}} position={[o.offset,o.sillHeight,0]} onClick={event=>{
       if(onOpeningSelect){event.stopPropagation();onOpeningSelect(o.id)}
     }}>
       {[-1,1].map(side => <mesh castShadow receiveShadow key={side} position={[side*(o.width-frame)/2,o.height/2,0]}>
@@ -29,7 +29,7 @@ export default function OpeningWall({selectedOpeningId,onOpeningSelect,width,hei
         </mesh>
         <mesh position={[0,o.height/2,0]}>
           <planeGeometry args={[o.width-2*frame,o.height-2*frame]} />
-          <meshStandardMaterial color="#a6d5e7" transparent opacity={0.25} depthWrite={false} side={DoubleSide} />
+          <meshStandardMaterial color={selectedOpeningId===o.id ? '#3b82f6' : '#a6d5e7'} transparent opacity={0.25} depthWrite={false} side={DoubleSide} />
         </mesh>
       </> : <group position={[doorHinge(o).pivotX,0,0]} rotation={[0,doorHinge(o).rotation,0]}>
         {/* Fixed open panel makes the doorway visible; animation comes later. */}

@@ -365,3 +365,66 @@ test('every rendered door forwards selection and only the selected opening turns
     assert.equal(materials(group).includes('#3b82f6'),group.key==='b')
   }
 })
+
+const {moveOpening,wallOffsetAt}=await load('openingDrag')
+test('opening drag coordinates preserve grab offsets on every wall and in translated rooms',()=>{
+  for(const wall of WALLS){
+    const [x,z]=wallPoint(wall,6,4,.73,0)
+    assert(Math.abs(wallOffsetAt(wall,6,4,3,x+3,z)-.73)<1e-9)
+  }
+})
+test('door/window movement preserves room ownership and rejects overlap and wall limits',()=>{
+  const window={...door,id:'window',kind:'window',sillHeight:.8,height:1,offset:1.5}
+  const input={...project,openings:[door,window],furniture:[]}
+  assert.equal(typeof moveOpening(input,0,window.id,0),'string')
+  assert.equal(typeof moveOpening(input,0,door.id,10),'string')
+  const moved=moveOpening(input,0,window.id,2)
+  assert.equal(moved.openings[1].offset,2)
+  assert.equal(moved.openings[1].sillHeight,.8)
+  assert.equal(input.openings[1].offset,1.5)
+  const second={...twoRooms,adjacent:{...twoRooms.adjacent,openings:[{...window,offset:0}]}}
+  const edited=moveOpening(second,1,window.id,.5)
+  assert.equal(edited.adjacent.openings[0].offset,.5)
+  assert.deepEqual(edited.openings,second.openings)
+  assert.equal(moveOpening(twoRooms,1,'shared-connecting-door',.5).adjacent.connection.offset,.5)
+  assert.equal(typeof moveOpening(input,4,door.id,0),'string')
+})
+
+test('opening pointer drag selects, previews, commits once, cancels, and restores orbit controls',async()=>{
+  const THREE=await import('three')
+  const callbacks=new Map(),windowCallbacks=new Map()
+  const captured=new Set()
+  const canvas={style:{},getBoundingClientRect:()=>({left:0,top:0,right:600,bottom:600,width:600,height:600}),
+    addEventListener:(name,fn)=>callbacks.set(name,fn),removeEventListener:name=>callbacks.delete(name),
+    setPointerCapture:id=>captured.add(id),hasPointerCapture:id=>captured.has(id),releasePointerCapture:id=>captured.delete(id)}
+  const oldWindow=globalThis.window
+  globalThis.window={addEventListener:(name,fn)=>windowCallbacks.set(name,fn),removeEventListener:name=>windowCallbacks.delete(name)}
+  const camera=new THREE.OrthographicCamera(-3,3,3,-3,.1,100)
+  camera.position.set(0,10,0);camera.up.set(0,0,-1);camera.lookAt(0,0,0);camera.updateMatrixWorld()
+  const scene=new THREE.Scene(),owner=new THREE.Group(),marker=new THREE.Mesh(new THREE.PlaneGeometry(.9,.22),new THREE.MeshBasicMaterial())
+  owner.userData.roomIndex=0;marker.userData.openingId=door.id;marker.rotation.x=-Math.PI/2;marker.position.set(0,.035,-1.575)
+  owner.add(marker);scene.add(owner);scene.updateMatrixWorld(true)
+  const orbit={enabled:true},state={camera,gl:{domElement:canvas},scene,controls:orbit}
+  const hooks={state,cleanup:null}
+  globalThis.openingDragTest=hooks
+  const data=code=>'data:text/javascript;base64,'+Buffer.from(code).toString('base64')
+  const react=data('export const useRef=value=>({current:value});export const useLayoutEffect=fn=>fn();export const useEffect=fn=>{globalThis.openingDragTest.cleanup=fn()}')
+  const fiber=data('export const useThree=()=>globalThis.openingDragTest.state')
+  let code=ts.transpileModule(readFileSync(resolve(root,'../scene/DraggableOpenings.tsx'),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
+  code=code.replace(/from ['"]([^'"]+)['"]/g,(_,name)=>`from '${name==='react'?react:name==='@react-three/fiber'?fiber:name.startsWith('../lib/')?moduleUrl(resolve(root,name.slice(7)+'.ts')):import.meta.resolve(name)}'`)
+  const {default:Drag}=await import(data(code))
+  const input={...project,room:{width:4,length:3,height:2.6},furniture:[],openings:[door]}
+  let preview=null,selected=null;const moves=[]
+  Drag({project:input,floorPlan:true,enabled:true,snapEnabled:false,gridSize:.25,onSelect:(room,id)=>{selected={room,id}},onMove:(...args)=>moves.push(args),onPreview:p=>{preview=p},onFeedback:()=>{}})
+  function pointer(x){const p=new THREE.Vector3(x,.035,-1.575).project(camera);return {pointerId:1,button:0,isPrimary:true,clientX:(p.x+1)*300,clientY:(1-p.y)*300,preventDefault(){},stopImmediatePropagation(){}}}
+  try {
+    callbacks.get('pointerdown')(pointer(.1));assert.deepEqual(selected,{room:0,id:door.id});assert.equal(orbit.enabled,false)
+    callbacks.get('pointermove')(pointer(.6));assert(Math.abs(preview.openings[0].offset-.5)<1e-9)
+    callbacks.get('pointerup')(pointer(.6));assert.equal(moves.length,1);assert(Math.abs(moves[0][2]-.5)<1e-9);assert.equal(preview,null);assert(orbit.enabled)
+    callbacks.get('pointerdown')(pointer(0));callbacks.get('pointermove')(pointer(.5));windowCallbacks.get('keydown')({key:'Escape',preventDefault(){}})
+    assert.equal(moves.length,1);assert.equal(preview,null);assert(orbit.enabled)
+    callbacks.get('pointerdown')(pointer(0));callbacks.get('pointerup')(pointer(0));assert.equal(moves.length,1)
+    callbacks.get('pointerdown')(pointer(0));callbacks.get('pointermove')(pointer(2.5));assert.equal(preview,null)
+    callbacks.get('pointerup')(pointer(2.5));assert.equal(moves.length,1);assert(orbit.enabled)
+  } finally {hooks.cleanup();globalThis.window=oldWindow;delete globalThis.openingDragTest;marker.geometry.dispose();marker.material.dispose()}
+})

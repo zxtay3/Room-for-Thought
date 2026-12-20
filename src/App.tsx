@@ -1,3 +1,4 @@
+import { moveOpening } from './lib/openingDrag'
 import { selectedRoomProject, updateRoomProject, connectingDoor, CONNECTION_ID, moveConnectingDoor } from './lib/adjacentRooms'
 import { parseProject } from './lib/projectStorage'
 import { WALLS, wallSpan } from './lib/walls'
@@ -279,6 +280,12 @@ function App() {
   useEffect(()=>{
     if(openingSelection)openingSettings.current?.scrollIntoView({block:'nearest'})
   },[openingSelection])
+  function moveSelectedOpening(index:number,id:string,offset:number) {
+    const next=moveOpening(layoutProject,index,id,offset)
+    if(typeof next==='string'){setOpeningMessage(next);setPlacementMessage(next);return}
+    dispatch({type:'end'});dispatch({type:'edit',update:()=>next})
+    setOpeningMessage('');setPlacementMessage('Opening moved.')
+  }
   function positionConnection(offset:number):string|null {
     const next=moveConnectingDoor(layoutProject,offset)
     if(typeof next==='string'){setPlacementMessage(next);return next}
@@ -407,7 +414,7 @@ function App() {
             <option value="">Choose an opening</option>
             {openings.map((o,index)=><option key={o.id} value={o.id}>{o.id===CONNECTION_ID ? 'Connecting door' : `${o.kind==='door'?'Door':'Window'} ${index+1}`} — {o.wall} wall</option>)}
           </select></label>
-          {!openingSelection && <p>Click a door in the room or choose an opening above to edit it.</p>}
+          {!openingSelection && <p>Click a door or window in the room or choose an opening above to edit it.</p>}
           {openings.filter(o=>openingSelection?.roomIndex===activeRoomIndex && o.id===openingSelection.id).map(o => <fieldset ref={openingSettings} key={o.id}>
             <legend>{o.id===CONNECTION_ID ? 'Connecting door' : o.kind === 'door' ? 'Door' : 'Window'} — {o.wall} wall</legend>
             <label>Wall<select disabled={o.id===CONNECTION_ID} value={o.wall} onChange={event=>{
@@ -522,7 +529,7 @@ function App() {
           </div>
           <div className="viewport-stage">
           <RoomScene
-            openingSelection={openingSelection} onOpeningSelect={selectOpening}
+            openingSelection={openingSelection} onOpeningSelect={selectOpening} onOpeningMove={moveSelectedOpening}
             layoutProject={layoutProject} activeRoomIndex={activeRoomIndex} onRoomSelect={chooseRoom}
             imageExporter={imageExporter}
             snapEnabled={snapEnabled} gridSize={gridSize}
@@ -542,7 +549,7 @@ function App() {
           />
           </div>
           <div className="viewport-footer">
-            <p>{walking ? 'WASD / arrows to walk · Mouse to look · Esc releases mouse · Overview returns to editing' : floorPlan ? 'Drag furniture to move · Drag empty floor to pan · Scroll to zoom · Esc cancels dragging' : 'Drag furniture to move · Drag the room to orbit · Scroll to zoom · Esc to cancel'}</p>
+            <p>{walking ? 'WASD / arrows to walk · Mouse to look · Esc releases mouse · Overview returns to editing' : floorPlan ? 'Drag furniture or openings to move · Drag empty floor to pan · Scroll to zoom · Esc cancels dragging' : 'Drag furniture or openings to move · Drag the room to orbit · Scroll to zoom · Esc to cancel'}</p>
             {openings.some(o=>o.kind==='door') && <p>Outlined blue area: keep clear for the door’s full 90° swing.</p>}
             {hasBlockedDoor(furniture,openings,roomLength,roomWidth) && <p role="alert">Furniture blocks a door swing (red area). Move or resize the blocking items. This design can still be saved.</p>}
             {layoutProject.adjacent && <p>Room {activeRoomIndex+1} selected. Rooms share depth and ceiling height; these are locked while connected. The 1 m doorway joins them. Removing room 2 is undoable.</p>}

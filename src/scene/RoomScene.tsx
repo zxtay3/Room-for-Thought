@@ -1,3 +1,4 @@
+import DraggableOpenings from './DraggableOpenings'
 import { wallTransform } from '../lib/walls'
 import { roomViews } from '../lib/adjacentRooms'
 import type { Project } from '../lib/projectStorage'
@@ -22,6 +23,7 @@ import type { FurnitureItem } from '../lib/furniture'
 type RoomSceneProps = {
     openingSelection: {roomIndex:number;id:string} | null
     onOpeningSelect: (roomIndex:number,id:string)=>void
+    onOpeningMove: (roomIndex:number,id:string,offset:number)=>void
     layoutProject: Project
     activeRoomIndex: number
     onRoomSelect: (index:number)=>void
@@ -48,10 +50,12 @@ type RoomSceneProps = {
 }
 
 export default function RoomScene({
-    openingSelection, onOpeningSelect, layoutProject, activeRoomIndex, onRoomSelect, imageExporter, snapEnabled, gridSize, floorPlan, walking, walkthrough, onWalkStatus, onWalking, height, cutaway, lighting, selectedId, onSelect, onMove, onFeedback,
+    openingSelection, onOpeningSelect, onOpeningMove, layoutProject, activeRoomIndex, onRoomSelect, imageExporter, snapEnabled, gridSize, floorPlan, walking, walkthrough, onWalkStatus, onWalking, height, cutaway, lighting, selectedId, onSelect, onMove, onFeedback,
 }: RoomSceneProps) {
     const [capturing,setCapturing] = useState(false)
-    const {rooms,totalWidth}=useMemo(()=>roomViews(layoutProject),[layoutProject])
+    const [openingPreview,setOpeningPreview]=useState<Project|null>(null)
+    const displayProject=capturing ? layoutProject : openingPreview ?? layoutProject
+    const {rooms,totalWidth}=useMemo(()=>roomViews(displayProject),[displayProject])
     const length=layoutProject.room.length
     const active=rooms[activeRoomIndex] ?? rooms[0]
     return (
@@ -68,13 +72,13 @@ export default function RoomScene({
                     omitWall={layoutProject.adjacent && room.index===0 ? 'right' : undefined}
                     sharedWall={layoutProject.adjacent && room.index===1 ? 'left' : undefined}
                     cutaway={walking ? false : cutaway} openings={room.openings} finishes={room.finishes} />
-                  {floorPlan && !walking && !capturing && room.openings.filter(o=>o.kind==='door').map(door=>{
+                  {floorPlan && !walking && !capturing && room.openings.map(door=>{
                     const t=wallTransform(door.wall,room.room.width,length)
                     return <group key={door.id} position={[t.x,0,t.z]} rotation={[0,t.rotation,0]}>
-                      <mesh position={[door.offset,.035,0]} rotation={[-Math.PI/2,0,0]}
+                      <mesh userData={{openingId:door.id}} position={[door.offset,.035,0]} rotation={[-Math.PI/2,0,0]}
                         onClick={event=>{event.stopPropagation();onOpeningSelect(room.index,door.id)}}>
                         <planeGeometry args={[door.width,.22]} />
-                        <meshBasicMaterial color={openingSelection?.roomIndex===room.index && openingSelection.id===door.id ? '#3b82f6' : '#98734f'} toneMapped={false} />
+                        <meshBasicMaterial color={openingSelection?.roomIndex===room.index && openingSelection.id===door.id ? '#3b82f6' : door.kind==='door' ? '#98734f' : '#69b6cf'} toneMapped={false} />
                       </mesh>
                     </group>
                   })}
@@ -88,11 +92,14 @@ export default function RoomScene({
                     selectedId={capturing || room.index!==activeRoomIndex ? null : selectedId}
                     onSelect={onSelect} onMove={onMove} onFeedback={onFeedback} />
                 </group>)}
-                {layoutProject.adjacent && <mesh position={[rooms[1].x-rooms[1].room.width/2-.075,-.05,-layoutProject.adjacent.connection.offset]}>
+                {layoutProject.adjacent && <mesh position={[rooms[1].x-rooms[1].room.width/2-.075,-.05,-displayProject.adjacent!.connection.offset]}>
                   <boxGeometry args={[.15,.1,layoutProject.adjacent.connection.width]} />
                   <meshStandardMaterial color={rooms[0].finishes.floorColor} />
                 </mesh>}
 
+                <DraggableOpenings project={layoutProject} floorPlan={floorPlan} enabled={!walking && !capturing}
+                  snapEnabled={snapEnabled} gridSize={gridSize} onSelect={onOpeningSelect} onMove={onOpeningMove}
+                  onPreview={setOpeningPreview} onFeedback={onFeedback} />
                 <ViewCamera floorPlan={floorPlan} walking={walking || capturing} width={totalWidth} length={length} height={height} />
                 <ImageExporter actions={imageExporter} capturing={capturing} onCapturing={setCapturing} />
                 <Walkthrough layoutProject={layoutProject} activeRoomIndex={activeRoomIndex} actions={walkthrough} onStatus={onWalkStatus} width={active.room.width} length={length} height={height} furniture={active.furniture} onActive={onWalking} />
