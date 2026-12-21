@@ -475,3 +475,67 @@ test('transfer searches around destination furniture and door swings, and undoes
   history=historyReducer(history,{type:'undo'});assert.deepEqual(history.present,input)
   history=historyReducer(history,{type:'redo'});assert.deepEqual(history.present,moved)
 })
+
+for (const kind of ['sofa','bed','wardrobe']) {
+  test(`${kind}: add, resize every axis, save/load, duplicate, transfer and undo`,()=>{
+    const added=findFreeFurniture(6,6,[],kind,kind,[door])
+    assert(added)
+    assert(validPlacement(added,[added],6,6,[door]))
+    let changed=added
+    for(const axis of ['width','depth','height']) {
+      const result=numericFurnitureEdit(changed,axis,furnitureDimensions(changed)[axis]+.1,[changed],6,6,[door])
+      assert.equal(typeof result,'object')
+      changed=result
+    }
+    const original={...project,openings:[{...door,hingeSide:'left'}],furniture:[added]}
+    let history=createHistory(original)
+    history=historyReducer(history,{type:'begin'})
+    history=historyReducer(history,{type:'edit',update:p=>({...p,furniture:[changed]})})
+    history=historyReducer(history,{type:'end'})
+    assert.equal(history.past.length,1)
+    const edited=history.present
+    let saved
+    const storage={setItem:(_,text)=>{saved=text},getItem:()=>saved}
+    saveProject(storage,edited)
+    assert.deepEqual(loadProject(storage),edited)
+    history=historyReducer(history,{type:'undo'})
+    assert.deepEqual(history.present,original)
+    history=historyReducer(history,{type:'redo'})
+    assert.deepEqual(history.present,edited)
+    const copy=findDuplicatePosition(6,6,[changed],changed,'copy',[door])
+    assert(copy)
+    assert.deepEqual(copy.dimensions,changed.dimensions)
+    assert(validPlacement(copy,[changed,copy],6,6,[door]))
+    const layout={...twoRooms,room:project.room,furniture:[changed],adjacent:{...twoRooms.adjacent,width:6}}
+    const moved=transferFurniture(layout,0,changed.id)
+    assert.equal(typeof moved,'object')
+    assert.deepEqual(moved.adjacent.furniture[0].dimensions,changed.dimensions)
+    assert.deepEqual(parseProject(JSON.stringify(moved)),moved)
+    const back=transferFurniture(moved,1,changed.id)
+    assert.equal(typeof back,'object')
+    assert.equal(back.adjacent.furniture.length,0)
+  })
+  test(`${kind}: resized footprint rejects furniture, walls and door swings`,()=>{
+    const base={id:kind,kind,x:0,z:0,rotation:0}
+    const size=furnitureDimensions(base)
+    const resident={...item,id:'resident',kind:'chair',x:size.width/2+.3,z:0}
+    assert(validPlacement(base,[base,resident],6,6))
+    assert.equal(typeof numericFurnitureEdit(base,'width',size.width+.2,[base,resident],6,6),'string')
+    const edge={...base,x:3-size.width/2}
+    assert(validPlacement(edge,[edge],6,6))
+    assert.equal(typeof numericFurnitureEdit(edge,'width',size.width+.2,[edge],6,6),'string')
+    const rotated={...base,rotation:90,z:3-size.width/2}
+    assert.equal(typeof numericFurnitureEdit(rotated,'width',size.width+.2,[rotated],6,6),'string')
+    const blocking={...base,z:-3+size.depth/2}
+    assert(!validPlacement(blocking,[blocking],6,6,[door]))
+    assert.equal(typeof numericFurnitureEdit(blocking,'height',size.height+.1,[blocking],6,6,[door]),'string')
+    assert.equal(findFreeFurniture(.4,.4,[],'small',kind),null)
+    assert.throws(()=>parseProject(JSON.stringify({...project,furniture:[{...base,dimensions:{...size,width:99}}]})))
+  })
+}
+
+test('save validation rejects unknown and inherited catalogue names',()=>{
+  for(const kind of ['unknown','toString','constructor','__proto__']) {
+    assert.throws(()=>parseProject(JSON.stringify({...project,furniture:[{...item,kind}]})))
+  }
+})

@@ -9,6 +9,7 @@ import type { Object3D } from 'three'
 import { furnitureDimensions } from '../lib/furniture'
 import type { FurnitureItem } from '../lib/furniture'
 import { validPlacement } from '../lib/placement'
+import HouseholdFurniture from './HouseholdFurniture'
 import Table from './Table'
 import Chair from './Chair'
 import ModelChair from './ModelChair'
@@ -146,6 +147,7 @@ export default function DraggableFurniture({originX,roomIndex,openings,cleanRend
       position={[displayed.x,0,displayed.z]} rotation={[0,item.rotation*Math.PI/180,0]}>
       {item.kind==='table' ? <Table {...dimensions} selected={selectedId===item.id} opacity={moving ? 0.5 : 1} />
         : item.kind==='diningChair' ? <ModelChair selected={selectedId===item.id} opacity={moving ? 0.5 : 1} />
+        : item.kind==='sofa' || item.kind==='bed' || item.kind==='wardrobe' ? <HouseholdFurniture kind={item.kind} {...dimensions} selected={selectedId===item.id} opacity={moving ? 0.5 : 1} />
         : <Chair {...dimensions} selected={selectedId===item.id} opacity={moving ? 0.5 : 1} />}
       {moving && <mesh position={[0,0.015,0]} rotation={[-Math.PI/2,0,0]} raycast={() => {}}>
         <planeGeometry args={[dimensions.width,dimensions.depth]} />

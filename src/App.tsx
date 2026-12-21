@@ -587,14 +587,14 @@ function App() {
               {furniture.map((item, index) => <option key={item.id} value={item.id}>{furnitureCatalogue[item.kind].label} {index + 1}</option>)}
             </select>
           </label>
-          <p>{furniture.length} item(s). Click furniture to select it; its top or seat turns blue.</p>
+          <p>{furniture.length} item(s). Click furniture to select it; its surface turns blue.</p>
         </div>
         {selectedItem ? (
           <div>
             {selectedItem.kind !== 'diningChair' ? <fieldset>
               <legend>Furniture dimensions</legend>
               {(['width','depth','height'] as const).map(axis => {
-                const [min,max] = dimensionLimits[selectedItem.kind as 'table' | 'chair'][axis]
+                const [min,max] = dimensionLimits[selectedItem.kind as keyof typeof dimensionLimits][axis]
                 const value = furnitureDimensions(selectedItem)[axis]
                 return <FurnitureSlider key={axis} itemId={selectedItem.id}
                   label={axis[0].toUpperCase()+axis.slice(1)} unit="m" value={value} min={min} max={max} step={0.05}

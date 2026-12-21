@@ -9,8 +9,8 @@ Imagine your space, then step inside. Room for Thought is a personal 3D room-pla
 - Left/right door hinge selection, saved per door and undoable; the panel and swing guide mirror together. Older doors default to a left hinge.
 - Door swing clearance guides and placement checks for the fixed inward 90° swing; existing blocked designs load with a warning.
 - Multiple doors and windows on any of the four walls, with wall, size, and position controls.
-- A furniture catalogue with a table, a basic chair, and a textured leather dining chair.
-- Per-item width, depth, and height controls for basic tables and chairs, with collision checks, saving, and undo. Leather dining chairs retain their source-model size.
+- A six-item furniture catalogue with a table, basic chair, sofa, bed, wardrobe, and textured leather dining chair.
+- Per-item width, depth, and height controls for tables, basic chairs, sofas, beds, and wardrobes, with collision checks, saving, and undo. Leather dining chairs retain their source-model size.
 - Furniture selection, dragging, rotation, duplication, and deletion.
 - Optional 10 cm, 25 cm, or 50 cm grid snapping while dragging, with a matching floor grid.
 - Room-boundary and furniture-overlap checks, with valid/invalid drag previews.
@@ -69,7 +69,7 @@ Wall clearances measure the rotated rectangular footprint against the room’s l
 
 Exact numeric inputs sit beside the furniture dimension, position, and rotation sliders. Enter or leaving a field validates and applies one undoable edit; Escape cancels. Invalid numbers, unsupported sizes, overlaps, and wall crossings leave the item unchanged. Numeric entries are not rounded to slider steps or the snapping grid.
 
-Dimension sliders resize the selected basic table or chair around its existing centre. Resizes that overlap furniture or cross the room boundary are rejected. Chair seat height scales with total height. Duplicates retain custom dimensions; older saves use the catalogue defaults.
+Dimension sliders resize the selected table, basic chair, sofa, bed, or wardrobe around its existing centre. Resizes that overlap furniture or cross the room boundary are rejected. Chair seat height scales with total height. Duplicates retain custom dimensions; older saves use the catalogue defaults.
 
 ## Export an image
 
@@ -107,7 +107,7 @@ File-picker support varies by browser; a desktop Chromium-based browser is recom
 
 The leather dining chair uses [Dining Chair 02 from Poly Haven](https://polyhaven.com/a/dining_chair_02), created by **James Ray Cock**, provided under **CC0**. The local glTF asset and textures are in `public/models/polyhaven-dining-chair-02/`; see its `SOURCE.txt` for source details.
 
-Its catalogue dimensions are approximately **43.4 × 57.6 × 97.3 cm** (width × depth × height), based on the source model scale, not a verified retail product specification. The basic table and chair are generated from geometry in the application. Catalogue illustrations are schematic previews.
+Its catalogue dimensions are approximately **43.4 × 57.6 × 97.3 cm** (width × depth × height), based on the source model scale, not a verified retail product specification. The table, basic chair, sofa, bed, and wardrobe are generated from geometry in the application. Sofa, bed, and wardrobe parts scale together to stay within their rectangular collision footprint; wardrobe doors remain closed and do not reserve opening clearance. Catalogue illustrations are schematic previews.
 
 ## Prototype limitations
 

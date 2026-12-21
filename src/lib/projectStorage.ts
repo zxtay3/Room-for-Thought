@@ -1,4 +1,4 @@
-import { furnitureDimensions, validDimensions } from './furniture'
+import { furnitureDimensions, validDimensions, isFurnitureKind } from './furniture'
 import type { FurnitureDimensions } from './furniture'
 import { defaultLighting, parseLighting } from './lighting'
 import type { Lighting } from './lighting'
@@ -54,7 +54,7 @@ export function parseProject(text: string): Project {
   const furniture: FurnitureItem[] = items.map((item: unknown) => {
     if (!isRecord(item)) throw new Error('Invalid furniture item.')
     const { id, kind, x, z, rotation } = item
-    if (typeof id !== 'string' || id.trim() === '' || ids.has(id) || (kind !== 'table' && kind !== 'chair' && kind !== 'diningChair')
+    if (typeof id !== 'string' || id.trim() === '' || ids.has(id) || !isFurnitureKind(kind)
       || !isNumber(x) || !isNumber(z) || !isNumber(rotation)
       || rotation < 0 || rotation > 360) {
       throw new Error('Invalid furniture identity or measurements.')
