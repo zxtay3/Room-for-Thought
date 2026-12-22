@@ -24,11 +24,11 @@ export default function Walkthrough({layoutProject,activeRoomIndex,actions,onSta
       if(saved) {
         camera.position.copy(saved.position);camera.quaternion.copy(saved.quaternion)
       }
-      setActive(false);setLocked(false);onActive(false)
+      setActive(false);setLocked(false);setMessage('');onActive(false)
     }
     exitRef.current=exit
     function lockChange(){const isLocked=document.pointerLockElement===gl.domElement;setLocked(isLocked);if(!isLocked)keys.current.clear()}
-    function lockError(){setMessage('Mouse-look was blocked. Click Resume to try again, or return to edit.');keys.current.clear()}
+    function lockError(){if(!session.current)return;setMessage('Mouse-look was blocked. Click Resume to try again, or return to edit.');keys.current.clear()}
     function keyDown(e:KeyboardEvent){if(!session.current||document.pointerLockElement!==gl.domElement)return;if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();e.stopImmediatePropagation();keys.current.add(e.code)}}
     function keyUp(e:KeyboardEvent){keys.current.delete(e.code)}
     function mouse(e:MouseEvent){if(!session.current||document.pointerLockElement!==gl.domElement)return;const rotation=new Euler().setFromQuaternion(camera.quaternion,'YXZ');rotation.y-=e.movementX*0.002;rotation.x=Math.max(-Math.PI/2+0.05,Math.min(Math.PI/2-0.05,rotation.x-e.movementY*0.002));rotation.z=0;camera.quaternion.setFromEuler(rotation)}
@@ -37,7 +37,19 @@ export default function Walkthrough({layoutProject,activeRoomIndex,actions,onSta
     window.addEventListener('keydown',keyDown,true);window.addEventListener('keyup',keyUp);window.addEventListener('mousemove',mouse);window.addEventListener('blur',blur)
     return ()=>{exit();document.removeEventListener('pointerlockchange',lockChange);document.removeEventListener('pointerlockerror',lockError);window.removeEventListener('keydown',keyDown,true);window.removeEventListener('keyup',keyUp);window.removeEventListener('mousemove',mouse);window.removeEventListener('blur',blur)}
   },[camera,gl,width,length,height,furniture,layoutProject,onActive])
-  function lock(){setMessage('');try{const request=gl.domElement.requestPointerLock();request?.catch(()=>setMessage('Mouse-look permission was denied. Try Resume or return to edit.'))}catch{setMessage('Mouse-look is unavailable in this browser. Return to edit to continue.')}}
+  function lock(){
+    const currentSession=session.current
+    if(!currentSession)return
+    setMessage('')
+    try{
+      const request=gl.domElement.requestPointerLock()
+      request?.catch(()=>{
+        if(session.current===currentSession)setMessage('Mouse-look permission was denied. Try Resume or return to edit.')
+      })
+    }catch{
+      if(session.current===currentSession)setMessage('Mouse-look is unavailable in this browser. Return to edit to continue.')
+    }
+  }
   function enter(){
     if(!gl.domElement.requestPointerLock){setMessage('This browser does not support mouse-look.');return}
     const views=roomViews(layoutProject).rooms

@@ -607,3 +607,46 @@ test('generated models tint main surfaces while keeping support materials and dr
     }
   }
 })
+
+test('leaving walkthrough clears lock errors and ignores late permission failures',async()=>{
+  const hooks={states:[],refs:[],stateIndex:0,refIndex:0,effectIndex:0,mounted:false,cleanup:null}
+  globalThis.walkthroughTestHooks=hooks
+  const listeners=new Map()
+  const previousDocument=globalThis.document,previousWindow=globalThis.window
+  const events={addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:name=>listeners.delete(name)}
+  globalThis.document={...events,pointerLockElement:null}
+  globalThis.window=events
+  let rejectLock
+  const {Vector3,Quaternion}=await import('three')
+  const camera={position:new Vector3(8,10,8),quaternion:new Quaternion()}
+  const gl={domElement:{requestPointerLock:()=>new Promise((_,reject)=>{rejectLock=reject})}}
+  hooks.scene={camera,gl}
+  const react='data:text/javascript;base64,'+Buffer.from(`
+    const h=globalThis.walkthroughTestHooks;
+    export function useState(initial){const i=h.stateIndex++;if(!(i in h.states))h.states[i]=initial;return [h.states[i],v=>{h.states[i]=v}]}
+    export function useRef(initial){const i=h.refIndex++;return h.refs[i]??=( {current:initial} )}
+    export function useEffect(fn){const i=h.effectIndex++;if(i===0){if(!h.mounted)h.cleanup=fn()}else fn()}
+    export function useImperativeHandle(ref,fn){ref.current=fn()}
+  `).toString('base64')
+  const fiber='data:text/javascript;base64,'+Buffer.from('export const useThree=()=>globalThis.walkthroughTestHooks.scene;export const useFrame=()=>{}').toString('base64')
+  let code=ts.transpileModule(readFileSync(resolve(root,'../scene/Walkthrough.tsx'),'utf8'),{
+    compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText
+  code=code.replace(/from ['"]([^'"]+)['"]/g,(_,name)=>`from '${name==='react'?react:name==='@react-three/fiber'?fiber:name.startsWith('../lib/')?moduleUrl(resolve(root,name.slice(7)+'.ts')):import.meta.resolve(name)}'`)
+  try {
+    const {default:Walkthrough}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
+    const actions={current:null};let status
+    function render(){hooks.stateIndex=0;hooks.refIndex=0;hooks.effectIndex=0;Walkthrough({layoutProject:project,activeRoomIndex:0,actions,onStatus:s=>{status=s},width:6,length:6,height:2.6,furniture:project.furniture,onActive:()=>{}});hooks.mounted=true}
+    render();actions.current.enter();render()
+    listeners.get('pointerlockerror')();render();assert.match(status.message,/blocked/)
+    actions.current.exit();render()
+    assert.deepEqual(status,{active:false,locked:false,message:''})
+    assert.deepEqual(camera.position,new Vector3(8,10,8))
+    rejectLock(new Error('Late rejection'));await Promise.resolve();render()
+    assert.equal(status.message,'')
+    listeners.get('pointerlockerror')();render();assert.equal(status.message,'')
+  } finally {
+    hooks.cleanup?.()
+    globalThis.document=previousDocument;globalThis.window=previousWindow
+    delete globalThis.walkthroughTestHooks
+  }
+})

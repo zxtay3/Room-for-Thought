@@ -1,3 +1,4 @@
+import { PCFShadowMap } from 'three'
 import DraggableOpenings from './DraggableOpenings'
 import { wallTransform } from '../lib/walls'
 import { roomViews } from '../lib/adjacentRooms'
@@ -60,7 +61,7 @@ export default function RoomScene({
     const active=rooms[activeRoomIndex] ?? rooms[0]
     return (
         <div className="room-canvas">
-            <Canvas shadows onPointerMissed={() => { if (!walking && !capturing) onSelect(null) }} camera={{ position: [8, 10, 8], fov: 50 }}>
+            <Canvas shadows={{type:PCFShadowMap}} onPointerMissed={() => { if (!walking && !capturing) onSelect(null) }} camera={{ position: [8, 10, 8], fov: 50 }}>
                 <color attach="background" args={['#edf1f5']} />
 
                 <RoomLighting width={totalWidth} length={length} height={height} lighting={lighting} />
