@@ -16,6 +16,7 @@ Imagine your space, then step inside. Room for Thought is a personal 3D room-pla
 - Room-boundary and furniture-overlap checks, with valid/invalid drag previews.
 - Four-wall clearances for selected furniture, with dimension lines and live drag labels in floor-plan view.
 - Perspective overview, orthographic floor plan, and eye-level walkthrough views. The floor plan shows only the usable interior floor, with an outline marking its placement boundary.
+- Per-item colour presets and custom colours for generated furniture, with reset, saving, and undo; leather chair textures are preserved.
 - Colour presets, custom finishes, and adjustable lighting and shadows.
 - Snapshot-based undo and redo, with up to 50 edits.
 - PNG export of the current Overview or Floor plan, without measurement overlays, grid guides, or selection highlights.
@@ -70,6 +71,8 @@ Wall clearances measure the rotated rectangular footprint against the room’s l
 Exact numeric inputs sit beside the furniture dimension, position, and rotation sliders. Enter or leaving a field validates and applies one undoable edit; Escape cancels. Invalid numbers, unsupported sizes, overlaps, and wall crossings leave the item unchanged. Numeric entries are not rounded to slider steps or the snapping grid.
 
 Dimension sliders resize the selected table, basic chair, sofa, bed, or wardrobe around its existing centre. Resizes that overlap furniture or cross the room boundary are rejected. Chair seat height scales with total height. Duplicates retain custom dimensions; older saves use the catalogue defaults.
+
+Select generated furniture to choose a preset or custom colour under **Furniture colour & dimensions**. Colour changes affect table/chair surfaces, sofa upholstery, bed bedding, or wardrobe doors; supporting materials retain their original finish. **Reset furniture colour** restores the original materials, including the sofa’s two-tone upholstery. Picker changes are grouped until you leave the control; Undo restores the previous colour. Duplicates, room transfers, design alternatives, JSON saves, and image exports retain colours. Older saves use the original defaults. Generated furniture uses a blue footprint outline for selection so its colour stays visible. The leather dining chair keeps its original textures and selection behaviour.
 
 ## Export an image
 

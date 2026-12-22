@@ -22,7 +22,7 @@ import { furnitureBounds, clampPosition } from './lib/furnitureBounds'
 import type { Project } from './lib/projectStorage'
 import DesignManager from './components/DesignManager'
 import { overlaps, hasOverlaps, findFreeFurniture, findDuplicatePosition } from './lib/collision'
-import { furnitureCatalogue, furnitureDimensions, dimensionLimits, validDimensions } from './lib/furniture'
+import { furnitureCatalogue, furnitureDimensions, dimensionLimits, validDimensions, furnitureColours, recolourFurniture } from './lib/furniture'
 import type { FurnitureKind, FurnitureItem, FurnitureDimensions } from './lib/furniture'
 import { openingError } from './lib/openings'
 import type { Opening } from './lib/openings'
@@ -234,6 +234,11 @@ function App() {
     setRoomIndex(destination);setOpeningSelection(null);setOpeningMessage('')
     setSelectedId(selectedItem.id)
     setPlacementMessage(`${furnitureCatalogue[selectedItem.kind].label} moved to Room ${destination+1}.`)
+  }
+
+  function setSelectedColour(colour: string | undefined) {
+    if (!selectedItem) return
+    setFurniture(items => items.map(item => item.id === selectedItem.id ? recolourFurniture(item,colour) : item))
   }
 
   function deleteSelected() {
@@ -587,12 +592,25 @@ function App() {
               {furniture.map((item, index) => <option key={item.id} value={item.id}>{furnitureCatalogue[item.kind].label} {index + 1}</option>)}
             </select>
           </label>
-          <p>{furniture.length} item(s). Click furniture to select it; its surface turns blue.</p>
+          <p>{furniture.length} item(s). Click furniture to select it; generated furniture gets a blue footprint outline.</p>
         </div>
         {selectedItem ? (
           <div>
             {selectedItem.kind !== 'diningChair' ? <fieldset>
-              <legend>Furniture dimensions</legend>
+              <legend>Furniture colour & dimensions</legend>
+              <div className="furniture-colours" role="group" aria-label="Furniture colour presets">
+                {['#829d98','#657e89','#d9c7ae','#9b6b43','#b66b53','#454545'].map(colour => <button
+                  key={colour} type="button" aria-label={`Use furniture colour ${colour}`}
+                  aria-pressed={selectedItem.colour===colour} style={{backgroundColor:colour}}
+                  onClick={()=>{dispatch({type:'end'});setSelectedColour(colour)}} />)}
+              </div>
+              <label>Custom furniture colour
+                <input type="color" value={selectedItem.colour ?? furnitureColours[selectedItem.kind as keyof typeof furnitureColours]}
+                  onChange={event=>{dispatch({type:'begin'});setSelectedColour(event.target.value)}} />
+              </label>
+              <button type="button" disabled={selectedItem.colour===undefined}
+                onClick={()=>{dispatch({type:'end'});setSelectedColour(undefined)}}>Reset furniture colour</button>
+              <p>Dimensions</p>
               {(['width','depth','height'] as const).map(axis => {
                 const [min,max] = dimensionLimits[selectedItem.kind as keyof typeof dimensionLimits][axis]
                 const value = furnitureDimensions(selectedItem)[axis]
@@ -600,7 +618,7 @@ function App() {
                   label={axis[0].toUpperCase()+axis.slice(1)} unit="m" value={value} min={min} max={max} step={0.05}
                   onSlide={next => resizeSelected(axis,next)} onCommit={next => commitNumeric(axis,next)} />
               })}
-            </fieldset> : <p>The leather dining chair uses its fixed source-model dimensions.</p>}
+            </fieldset> : <p>The leather dining chair keeps its original textures and fixed source-model dimensions.</p>}
             <section className="wall-clearances" aria-label="Distances to walls">
               <h3>Wall clearances</h3>
               <dl>{wallMeasurements(selectedItem,roomWidth,roomLength).map(m => <div key={m.wall}>

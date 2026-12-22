@@ -110,3 +110,7 @@ p[role='status']:empty { display:none; }
 .editor-panel .numeric-input input { margin-top:0; padding:8px; font-variant-numeric:tabular-nums; }
 .numeric-input input[aria-invalid='true'] { border-color:#b42318; }
 .numeric-error { display:block; color:#b42318; font-size:11px; margin-top:5px; overflow-wrap:anywhere; }
+
+.furniture-colours { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
+.furniture-colours button { width:30px; height:30px; padding:0; border:2px solid white; box-shadow:0 0 0 1px #a5b5ad; }
+.furniture-colours button[aria-pressed='true'] { outline:3px solid #2563eb; outline-offset:2px; }

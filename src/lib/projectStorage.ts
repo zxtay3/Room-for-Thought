@@ -1,4 +1,4 @@
-import { furnitureDimensions, validDimensions, isFurnitureKind } from './furniture'
+import { furnitureDimensions, validDimensions, isFurnitureKind, validFurnitureColour } from './furniture'
 import type { FurnitureDimensions } from './furniture'
 import { defaultLighting, parseLighting } from './lighting'
 import type { Lighting } from './lighting'
@@ -59,6 +59,9 @@ export function parseProject(text: string): Project {
       || rotation < 0 || rotation > 360) {
       throw new Error('Invalid furniture identity or measurements.')
     }
+    if (item.colour !== undefined && (kind === 'diningChair' || !validFurnitureColour(item.colour))) {
+      throw new Error('Invalid furniture colour.')
+    }
     ids.add(id)
     let dimensions: FurnitureDimensions | undefined
     if ((value.version === 6 || value.version === 7 || value.version === 8 || value.version === 9 || value.version === 10) && item.dimensions !== undefined) {
@@ -69,7 +72,7 @@ export function parseProject(text: string): Project {
       dimensions = {width:d.width,depth:d.depth,height:d.height}
       if (!validDimensions(kind,dimensions)) throw new Error('Furniture dimensions are outside the supported range.')
     }
-    const parsedItem: FurnitureItem = {id,kind,x,z,rotation,...(dimensions ? {dimensions} : {})}
+    const parsedItem: FurnitureItem = {id,kind,x,z,rotation,...(item.colour !== undefined ? {colour:item.colour.toLowerCase()} : {}),...(dimensions ? {dimensions} : {})}
     const bounds = furnitureBounds(width, length, rotation, kind, furnitureDimensions(parsedItem))
     if (!bounds.fits || Math.abs(x) > bounds.maxX + 1e-9
       || Math.abs(z) > bounds.maxZ + 1e-9) {

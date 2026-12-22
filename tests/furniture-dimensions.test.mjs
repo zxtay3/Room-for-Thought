@@ -539,3 +539,71 @@ test('save validation rejects unknown and inherited catalogue names',()=>{
     assert.throws(()=>parseProject(JSON.stringify({...project,furniture:[{...item,kind}]})))
   }
 })
+
+const {recolourFurniture}=await load('furniture')
+test('individual colours save in both rooms, duplicate and transfer without changing other items',()=>{
+  for(const kind of ['table','chair','sofa','bed','wardrobe']) {
+    const source={...item,kind,id:'coloured'}
+    const coloured=recolourFurniture(source,'#AB12CD')
+    assert.equal(coloured.colour,'#ab12cd')
+    assert.equal(source.colour,undefined)
+    const layout={...twoRooms,room:project.room,furniture:[coloured],adjacent:{...twoRooms.adjacent,width:6,furniture:[{...item,id:'other'}]}}
+    let saved
+    const storage={setItem:(_,text)=>{saved=text},getItem:()=>saved}
+    saveProject(storage,layout)
+    assert.deepEqual(loadProject(storage),layout)
+    const copy=findDuplicatePosition(6,6,[coloured],coloured,'copy')
+    assert(copy);assert.equal(copy.colour,coloured.colour)
+    const moved=transferFurniture(layout,0,coloured.id)
+    assert.equal(typeof moved,'object')
+    assert.equal(moved.adjacent.furniture.find(i=>i.id===coloured.id).colour,coloured.colour)
+    assert.equal(moved.adjacent.furniture[0].colour,undefined)
+    assert.deepEqual(parseProject(JSON.stringify(moved)),moved)
+    assert.equal(recolourFurniture(coloured,undefined).colour,undefined)
+  }
+})
+test('picker updates form one undo step, reset is undoable, and legacy colours stay absent',()=>{
+  let history=createHistory(project)
+  history=historyReducer(history,{type:'begin'})
+  for(const colour of ['#123456','#234567','#345678']) {
+    history=historyReducer(history,{type:'edit',update:p=>({...p,furniture:p.furniture.map(i=>recolourFurniture(i,colour))})})
+  }
+  history=historyReducer(history,{type:'end'})
+  assert.equal(history.past.length,1)
+  const coloured=history.present
+  history=historyReducer(history,{type:'undo'});assert.deepEqual(history.present,project)
+  history=historyReducer(history,{type:'redo'});assert.deepEqual(history.present,coloured)
+  history=historyReducer(history,{type:'edit',update:p=>({...p,furniture:p.furniture.map(i=>recolourFurniture(i,undefined))})})
+  assert.deepEqual(history.present,project)
+  history=historyReducer(history,{type:'undo'});assert.deepEqual(history.present,coloured)
+  assert.equal(parseProject(JSON.stringify(project)).furniture[0].colour,undefined)
+})
+test('invalid colours are rejected and leather chair textures cannot be overridden',()=>{
+  for(const colour of ['red','#fff','#12345678','url(x)',null,123]) {
+    assert.throws(()=>parseProject(JSON.stringify({...project,furniture:[{...item,colour}]})),/colour/)
+    assert.equal(recolourFurniture(item,colour),item)
+  }
+  const leather={...item,kind:'diningChair'}
+  assert.equal(recolourFurniture(leather,'#123456'),leather)
+  assert.throws(()=>parseProject(JSON.stringify({...project,furniture:[{...leather,colour:'#123456'}]})),/colour/)
+})
+test('generated models tint main surfaces while keeping support materials and drag transparency',async()=>{
+  function materials(element) {
+    if(!element || typeof element!=='object')return []
+    return [...(element.type==='meshStandardMaterial'?[element.props]:[]),...[element.props?.children].flat(Infinity).flatMap(materials)]
+  }
+  for(const name of ['Table','Chair','HouseholdFurniture']) {
+    let code=ts.transpileModule(readFileSync(resolve(root,`../scene/${name}.tsx`),'utf8'),{
+      compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}}).outputText
+    code=code.replace(/from ['"]([^'"]+)['"]/g,(_,dep)=>`from '${import.meta.resolve(dep)}'`)
+    const {default:Model}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))
+    for(const kind of name==='HouseholdFurniture'?['sofa','bed','wardrobe']:[name.toLowerCase()]) {
+      const props={kind,width:2,depth:1,height:1}
+      const normal=materials(Model(props))
+      const tinted=materials(Model({...props,colour:'#abcdef',opacity:.5}))
+      assert(tinted.some(m=>m.color==='#abcdef'))
+      assert(tinted.some((m,i)=>m.color===normal[i].color),'support materials stay unchanged')
+      assert(tinted.every(m=>m.opacity===.5 && m.transparent && !m.depthWrite))
+    }
+  }
+})

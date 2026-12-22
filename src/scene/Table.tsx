@@ -2,10 +2,10 @@ type TableProps = {
   width: number
   depth: number
   height: number
-  selected?: boolean; opacity?: number
+  colour?: string; opacity?: number
 }
 
-export default function Table({ width, depth, height, selected = false, opacity = 1 }: TableProps) {
+export default function Table({ width, depth, height, colour = '#9b6b43', opacity = 1 }: TableProps) {
   const topThickness = 0.08
   const legThickness = 0.08
   const legHeight = height - topThickness
@@ -17,7 +17,7 @@ export default function Table({ width, depth, height, selected = false, opacity 
       {/* The group origin is on the floor beneath the table's centre. */}
       <mesh castShadow={opacity === 1} receiveShadow position={[0, height - topThickness / 2, 0]}>
         <boxGeometry args={[width, topThickness, depth]} />
-        <meshStandardMaterial transparent={opacity < 1} opacity={opacity} depthWrite={opacity === 1} color={selected ? '#3b82f6' : '#9b6b43'} />
+        <meshStandardMaterial transparent={opacity < 1} opacity={opacity} depthWrite={opacity === 1} color={colour} />
       </mesh>
 
       <mesh castShadow={opacity === 1} receiveShadow position={[-legX, legHeight / 2, -legZ]}>

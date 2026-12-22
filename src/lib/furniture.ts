@@ -14,6 +14,7 @@ export function isFurnitureKind(value: unknown): value is FurnitureKind {
 
 export type FurnitureDimensions = { width: number; depth: number; height: number }
 export type FurnitureItem = {
+  colour?: string
   dimensions?: FurnitureDimensions
   id: string
   kind: FurnitureKind
@@ -41,4 +42,20 @@ export function validDimensions(kind: FurnitureKind, dimensions: FurnitureDimens
     const [min,max] = dimensionLimits[kind][axis]
     return Number.isFinite(dimensions[axis]) && dimensions[axis] >= min && dimensions[axis] <= max
   })
+}
+
+export const furnitureColours = {
+  table: '#9b6b43', chair: '#56806c', sofa: '#657e89', bed: '#829d98', wardrobe: '#b48b62',
+} as const
+
+export function validFurnitureColour(value: unknown): value is string {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value)
+}
+
+export function recolourFurniture(item: FurnitureItem, colour: string | undefined): FurnitureItem {
+  if (item.kind === 'diningChair' || (colour !== undefined && !validFurnitureColour(colour))) return item
+  const next = {...item}
+  if (colour === undefined) delete next.colour
+  else next.colour = colour.toLowerCase()
+  return next
 }

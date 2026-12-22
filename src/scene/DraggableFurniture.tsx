@@ -145,10 +145,19 @@ export default function DraggableFurniture({originX,roomIndex,openings,cleanRend
     const dimensions=furnitureDimensions(item)
     return <group key={item.id} userData={{furnitureId:item.id}}
       position={[displayed.x,0,displayed.z]} rotation={[0,item.rotation*Math.PI/180,0]}>
-      {item.kind==='table' ? <Table {...dimensions} selected={selectedId===item.id} opacity={moving ? 0.5 : 1} />
+      {item.kind==='table' ? <Table {...dimensions} colour={item.colour} opacity={moving ? 0.5 : 1} />
         : item.kind==='diningChair' ? <ModelChair selected={selectedId===item.id} opacity={moving ? 0.5 : 1} />
-        : item.kind==='sofa' || item.kind==='bed' || item.kind==='wardrobe' ? <HouseholdFurniture kind={item.kind} {...dimensions} selected={selectedId===item.id} opacity={moving ? 0.5 : 1} />
-        : <Chair {...dimensions} selected={selectedId===item.id} opacity={moving ? 0.5 : 1} />}
+        : item.kind==='sofa' || item.kind==='bed' || item.kind==='wardrobe' ? <HouseholdFurniture kind={item.kind} {...dimensions} colour={item.colour} opacity={moving ? 0.5 : 1} />
+        : <Chair {...dimensions} colour={item.colour} opacity={moving ? 0.5 : 1} />}
+      {!cleanRender && selectedId===item.id && item.kind!=='diningChair' && <lineLoop raycast={() => {}} position={[0,.02,0]}>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[new Float32Array([
+            -dimensions.width/2,0,-dimensions.depth/2, dimensions.width/2,0,-dimensions.depth/2,
+            dimensions.width/2,0,dimensions.depth/2, -dimensions.width/2,0,dimensions.depth/2,
+          ]),3]} />
+        </bufferGeometry>
+        <lineBasicMaterial color="#2563eb" depthTest={false} />
+      </lineLoop>}
       {moving && <mesh position={[0,0.015,0]} rotation={[-Math.PI/2,0,0]} raycast={() => {}}>
         <planeGeometry args={[dimensions.width,dimensions.depth]} />
         <meshBasicMaterial color={moving.valid ? '#22c55e' : '#ef4444'} transparent opacity={0.65} depthWrite={false} />
