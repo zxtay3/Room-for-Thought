@@ -12,6 +12,7 @@ Imagine your space, then step inside. Room for Thought is a personal 3D room-pla
 - A six-item furniture catalogue with a table, basic chair, sofa, bed, wardrobe, and textured leather dining chair.
 - Per-item width, depth, and height controls for tables, basic chairs, sofas, beds, and wardrobes, with collision checks, saving, and undo. Leather dining chairs retain their source-model size.
 - Furniture selection, dragging, rotation, duplication, and deletion.
+- Shift-click or sidebar checkboxes select multiple items in one room; drag any selected item to move them together with atomic collision checks and Undo.
 - Optional 10 cm, 25 cm, or 50 cm grid snapping while dragging, with a matching floor grid.
 - Room-boundary and furniture-overlap checks, with valid/invalid drag previews.
 - Four-wall clearances for selected furniture, with dimension lines and live drag labels in floor-plan view.
@@ -115,3 +116,9 @@ Its catalogue dimensions are approximately **43.4 × 57.6 × 97.3 cm** (width ×
 ## Prototype limitations
 
 The layout is limited to one room or two aligned rectangular rooms, rather than arbitrary whole-house floor plans. Collision checks use furniture footprints, not detailed model surfaces. Walkthrough can cross the shared connecting doorway; exterior doorways remain solid boundaries. Placement searches sample candidate positions and may not find every possible fit. There is no account system or cloud design synchronisation.
+
+## Moving a selection together
+
+Shift-click furniture to toggle it in the current room’s selection, or use the **Group selection** checkboxes. Drag any selected item to translate the whole selection, keeping each item’s spacing, rotation, dimensions, and colour. Clicking an unselected item selects it alone; use **Clear selection** or click empty space to deselect. Switching rooms clears the selection.
+
+Snapping applies to the dragged item’s centre and uses the same movement for all selected items, preserving their spacing. Every final footprint is checked against walls, unselected furniture, and door swings. If any item is blocked, the whole drop is cancelled. Escape cancels a drag. One completed group move is one Undo/Redo step; saved designs store the resulting positions normally. Selection itself is temporary editor state. Resize, rotate, colour, duplicate, delete, and room transfer controls require a single selected item in this first version.

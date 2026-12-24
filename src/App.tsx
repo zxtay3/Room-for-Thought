@@ -1,3 +1,4 @@
+import { translateFurniture } from './lib/groupMove'
 import { transferFurniture } from './lib/transferFurniture'
 import { moveOpening } from './lib/openingDrag'
 import { selectedRoomProject, updateRoomProject, connectingDoor, CONNECTION_ID, moveConnectingDoor } from './lib/adjacentRooms'
@@ -103,7 +104,10 @@ function App() {
   const [walking,setWalking] = useState(false)
   const [walkStatus,setWalkStatus] = useState<WalkthroughStatus>({active:false,locked:false,message:''})
   const [cutaway, setCutaway] = useState(true)
-  const [selectedId, setSelectedId] = useState<string | null>('table-1')
+  const [selection, setSelection] = useState<string[]>(['table-1'])
+  const selectedIds = useMemo(()=>selection.filter(id=>furniture.some(item=>item.id===id)),[selection,furniture])
+  const selectedId = selectedIds.length===1 ? selectedIds[0] : null
+  const setSelectedId = useCallback((id:string|null)=>setSelection(id ? [id] : []),[])
   const selectedItem = furniture.find((item) => item.id === selectedId)
   const [placementMessage, setPlacementMessage] = useState('')
   const [storageMessage, setStorageMessage] = useState('')
@@ -137,14 +141,10 @@ function App() {
     setPlacementMessage('')
   }
 
-  const moveFurniture = useCallback((id: string, x: number, z: number) => {
-    const item = furniture.find(entry => entry.id === id)
-    if (!item) return
-    const next = {...item,x,z}
-    if (!validPlacement(next,furniture,roomWidth,roomLength,openings)) return
-    setFurniture(previous => previous.map(entry => entry.id === id ? next : entry))
-    setPlacementMessage('Furniture placed.')
-  },[furniture,openings,roomWidth,roomLength,setFurniture,setPlacementMessage])
+  const moveFurniture = useCallback((ids: string[], dx: number, dz: number) => {
+    dispatch({type:'end'})
+    setFurniture(previous => translateFurniture(previous,ids,dx,dz,roomWidth,roomLength,openings) ?? previous)
+  },[openings,roomWidth,roomLength,setFurniture])
 
   function updateSelected(changes: Partial<Pick<FurnitureItem, 'x' | 'z' | 'rotation'>>) {
     if (!selectedItem) return
@@ -286,7 +286,10 @@ function App() {
       setPlacementMessage('Room 2 added with a shared connecting doorway.')
     } catch(error) {setPlacementMessage(error instanceof Error ? error.message : 'Unable to add room.')}
   }
-  const selectFurniture = useCallback((id:string|null)=>{setOpeningSelection(null);setSelectedId(id)},[])
+  const selectFurniture = useCallback((id:string|null,toggle=false)=>{
+    setOpeningSelection(null)
+    setSelection(previous => !id ? [] : toggle ? (previous.includes(id) ? previous.filter(entry=>entry!==id) : [...previous,id]) : [id])
+  },[])
   function selectOpening(index:number,id:string) {
     const room=selectedRoomProject(layoutProject,index)
     const opening=room.openings.find(o=>o.id===id)
@@ -560,7 +563,7 @@ function App() {
             finishes={finishes}
             lighting={lighting}
             furniture={furniture}
-            selectedId={selectedId}
+            selectedIds={selectedIds}
             onSelect={selectFurniture}
             onMove={moveFurniture}
             onFeedback={setPlacementMessage}
@@ -588,11 +591,20 @@ function App() {
           <label>
             Selected furniture
             <select value={selectedItem?.id ?? ''} onChange={(event) => selectFurniture(event.target.value || null)}>
-              <option value="">None</option>
+              <option value="">{selectedIds.length>1 ? `${selectedIds.length} selected` : 'None'}</option>
               {furniture.map((item, index) => <option key={item.id} value={item.id}>{furnitureCatalogue[item.kind].label} {index + 1}</option>)}
             </select>
           </label>
-          <p>{furniture.length} item(s). Click furniture to select it; generated furniture gets a blue footprint outline.</p>
+          <p>{selectedIds.length} selected · Shift-click furniture to add or remove it. Drag a selected item to move the selection together.</p>
+          <fieldset disabled={walking || exporting}>
+            <legend>Group selection</legend>
+            {furniture.map((item,index)=><label key={item.id}>
+              <input type="checkbox" checked={selectedIds.includes(item.id)} onChange={()=>selectFurniture(item.id,true)} />
+              {furnitureCatalogue[item.kind].label} {index+1}
+            </label>)}
+            <button type="button" onClick={()=>selectFurniture(null)}>Clear selection</button>
+          </fieldset>
+          {selectedIds.length>1 && <p>Drag any selected item in this room. Select one item to resize, rotate, recolour, duplicate, delete, or transfer it.</p>}
         </div>
         {selectedItem ? (
           <div>

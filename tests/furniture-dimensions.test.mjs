@@ -650,3 +650,45 @@ test('leaving walkthrough clears lock errors and ignores late permission failure
     delete globalThis.walkthroughTestHooks
   }
 })
+
+const {translateFurniture}=await load('groupMove')
+test('group translation checks final footprints and preserves arrangement and item data',()=>{
+  const a={...item,id:'a',x:-.6,colour:'#123456'}
+  const b={...item,id:'b',x:.6,dimensions:{width:1.2,depth:.8,height:.9}}
+  const input=[a,b],before=JSON.stringify(input)
+  const moved=translateFurniture(input,['a','b'],.6,.5,6,6)
+  assert(moved)
+  assert.equal(moved[1].x-moved[0].x,1.2)
+  assert.equal(moved[0].z,.5)
+  assert.equal(moved[0].colour,a.colour)
+  assert.deepEqual(moved[1].dimensions,b.dimensions)
+  assert.equal(JSON.stringify(input),before)
+  assert.equal(translateFurniture(input,['a'],.6,.5,6,6),null)
+})
+test('one blocked group member rejects the entire move including rotated walls and door swings',()=>{
+  const input=[{...item,id:'a',x:-1.2},{...item,id:'b',x:.5,rotation:45}]
+  const before=JSON.stringify(input)
+  assert.equal(translateFurniture(input,['a','b'],1,0,4,4),null)
+  const resident={...item,id:'resident',x:.5,z:1.5}
+  assert.equal(translateFurniture([...input,resident],['a','b'],0,.7,6,6),null)
+  assert.equal(translateFurniture(input,['a','b'],0,-1.3,4,4,[door]),null)
+  for(const ids of [[],['missing'],['a','missing']])assert.equal(translateFurniture(input,ids,0,0,6,6),null)
+  assert.equal(translateFurniture(input,['a','b'],NaN,0,6,6),null)
+  assert.equal(JSON.stringify(input),before)
+})
+test('group move in room two saves both rooms and undoes and redoes as one edit',()=>{
+  const input={...twoRooms,room:project.room,furniture:[item],adjacent:{...twoRooms.adjacent,width:6,furniture:[{...item,id:'a',x:0},{...item,id:'b',x:1.5}]}}
+  const room=selectedRoomProject(input,1)
+  const moved=translateFurniture(room.furniture,['a','b'],0,1,6,6,room.openings)
+  assert(moved)
+  const next=updateRoomProject(input,1,p=>({...p,furniture:moved}))
+  assert.deepEqual(next.furniture,input.furniture)
+  let history=createHistory(input)
+  history=historyReducer(history,{type:'edit',update:()=>next})
+  assert.equal(history.past.length,1)
+  let saved
+  const storage={setItem:(_,text)=>{saved=text},getItem:()=>saved}
+  saveProject(storage,next);assert.deepEqual(loadProject(storage),next)
+  history=historyReducer(history,{type:'undo'});assert.deepEqual(history.present,input)
+  history=historyReducer(history,{type:'redo'});assert.deepEqual(history.present,next)
+})

@@ -44,14 +44,14 @@ type RoomSceneProps = {
     finishes: Finishes
     lighting: Lighting
     furniture: FurnitureItem[]
-    selectedId: string | null
-    onSelect: (id: string | null) => void
-    onMove: (id: string, x: number, z: number) => void
+    selectedIds: string[]
+    onSelect: (id: string | null, toggle?: boolean) => void
+    onMove: (ids: string[], dx: number, dz: number) => void
     onFeedback: (text: string) => void
 }
 
 export default function RoomScene({
-    openingSelection, onOpeningSelect, onOpeningMove, layoutProject, activeRoomIndex, onRoomSelect, imageExporter, snapEnabled, gridSize, floorPlan, walking, walkthrough, onWalkStatus, onWalking, height, cutaway, lighting, selectedId, onSelect, onMove, onFeedback,
+    openingSelection, onOpeningSelect, onOpeningMove, layoutProject, activeRoomIndex, onRoomSelect, imageExporter, snapEnabled, gridSize, floorPlan, walking, walkthrough, onWalkStatus, onWalking, height, cutaway, lighting, selectedIds, onSelect, onMove, onFeedback,
 }: RoomSceneProps) {
     const [capturing,setCapturing] = useState(false)
     const [openingPreview,setOpeningPreview]=useState<Project|null>(null)
@@ -90,7 +90,7 @@ export default function RoomScene({
                     snapEnabled={snapEnabled} gridSize={gridSize} enabled={!walking && !capturing && room.index===activeRoomIndex}
                     furniture={room.furniture} width={room.room.width} length={length}
                     revision={JSON.stringify({height,openings:room.openings,finishes:room.finishes})}
-                    selectedId={capturing || room.index!==activeRoomIndex ? null : selectedId}
+                    selectedIds={capturing || room.index!==activeRoomIndex ? [] : selectedIds}
                     onSelect={onSelect} onMove={onMove} onFeedback={onFeedback} />
                 </group>)}
                 {layoutProject.adjacent && <mesh position={[rooms[1].x-rooms[1].room.width/2-.075,-.05,-displayProject.adjacent!.connection.offset]}>
