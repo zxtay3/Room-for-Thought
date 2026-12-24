@@ -1,3 +1,4 @@
+import { parseRoomName } from './roomNames'
 import { furnitureDimensions, validDimensions, isFurnitureKind, validFurnitureColour } from './furniture'
 import type { FurnitureDimensions } from './furniture'
 import { defaultLighting, parseLighting } from './lighting'
@@ -14,8 +15,8 @@ export const PROJECT_KEY = 'interior-design-project'
 
 export type Project = {
   version: 10
-  adjacent?: {width:number; furniture:FurnitureItem[]; finishes:Finishes; openings:Opening[]; connection:Opening}
-  room: { width: number; length: number; height: number }
+  adjacent?: {name?:string; width:number; furniture:FurnitureItem[]; finishes:Finishes; openings:Opening[]; connection:Opening}
+  room: { name?: string; width: number; length: number; height: number }
   lighting: Lighting
   finishes: Finishes
   openings: Opening[]
@@ -38,6 +39,7 @@ export function parseProject(text: string): Project {
   const { room } = value
   if (!isRecord(room)) throw new Error('The saved room is missing.')
   const { width, length, height } = room
+  const name=parseRoomName(room.name)
   if (!isNumber(width) || !isNumber(length) || !isNumber(height)
     || width < 1 || width > 10 || length < 1 || height < 2 || height > 4) {
     throw new Error('The saved measurements are outside the supported range.')
@@ -98,10 +100,10 @@ export function parseProject(text: string): Project {
       ||openings.some(o=>o.wall==='right'))throw new Error('The shared wall is reserved for the connecting doorway.')
     const second=parseProject(JSON.stringify({version:8,room:{width:a.width,length,height},furniture:a.furniture,
       finishes:a.finishes,lighting,openings:[...a.openings,connection]}))
-    adjacent={width:a.width,furniture:second.furniture,finishes:second.finishes,
+    adjacent={...(parseRoomName(a.name) ? {name:parseRoomName(a.name)} : {}),width:a.width,furniture:second.furniture,finishes:second.finishes,
       openings:second.openings.filter(o=>o.id!==connection.id),connection:second.openings.find(o=>o.id===connection.id)!}
   }
-  return { version: 10, ...(adjacent ? {adjacent} : {}), lighting, finishes, openings:openings.map(o => o.kind === 'door' ? {...o,hingeSide:o.hingeSide ?? 'left'} : o), room: { width, length, height }, furniture }
+  return { version: 10, ...(adjacent ? {adjacent} : {}), lighting, finishes, openings:openings.map(o => o.kind === 'door' ? {...o,hingeSide:o.hingeSide ?? 'left'} : o), room: { ...(name ? {name} : {}), width, length, height }, furniture }
 }
 
 export function saveProject(storage: Pick<Storage, 'setItem'>, project: Project) {

@@ -5,6 +5,7 @@ Imagine your space, then step inside. Room for Thought is a personal 3D room-pla
 ## Features
 
 - Adjustable rectangular room dimensions and cutaway walls.
+- Editable room names with Undo/Redo and saved metadata; floor-plan labels show each room’s name and current area, including in PNG exports.
 - A two-room prototype: add an aligned adjacent room with one shared wall and a connecting doorway, and walk between them.
 - Left/right door hinge selection, saved per door and undoable; the panel and swing guide mirror together. Older doors default to a left hinge.
 - Door swing clearance guides and placement checks for the fixed inward 90° swing; existing blocked designs load with a warning.
@@ -122,3 +123,7 @@ The layout is limited to one room or two aligned rectangular rooms, rather than 
 Shift-click furniture to toggle it in the current room’s selection, or use the **Group selection** checkboxes. Drag any selected item to translate the whole selection, keeping each item’s spacing, rotation, dimensions, and colour. Clicking an unselected item selects it alone; use **Clear selection** or click empty space to deselect. Switching rooms clears the selection.
 
 Snapping applies to the dragged item’s centre and uses the same movement for all selected items, preserving their spacing. Every final footprint is checked against walls, unselected furniture, and door swings. If any item is blocked, the whole drop is cancelled. Escape cancels a drag. One completed group move is one Undo/Redo step; saved designs store the resulting positions normally. Selection itself is temporary editor state. Resize, rotate, colour, duplicate, delete, and room transfer controls require a single selected item in this first version.
+
+## Room names and floor areas
+
+Edit **Room name** under **Room dimensions**. Enter or leaving the field commits one rename; Escape restores the current name. Names are trimmed and limited to 40 characters; an empty name falls back to Room 1 or Room 2. Old design files use those defaults. Names are saved independently for both rooms and used by the room selector, opening settings, and furniture-transfer controls. Floor-plan labels show the name and width × length area to one decimal place in square metres. Labels update when dimensions change and remain in floor-plan image exports.

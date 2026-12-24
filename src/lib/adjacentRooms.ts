@@ -11,18 +11,18 @@ export function roomViews(project: Project) {
   const totalWidth=project.room.width+(a ? WALL_THICKNESS+a.width : 0)
   const firstX=a ? -totalWidth/2+project.room.width/2 : 0
   const rooms=[{...project,adjacent:undefined,x:firstX,index:0}]
-  if(a) rooms.push({...project,adjacent:undefined,room:{...project.room,width:a.width},finishes:a.finishes,
+  if(a) rooms.push({...project,adjacent:undefined,room:{...project.room,name:a.name,width:a.width},finishes:a.finishes,
     furniture:a.furniture,openings:[...a.openings,a.connection],x:totalWidth/2-a.width/2,index:1})
   return {rooms,totalWidth}
 }
 export function selectedRoomProject(project:Project,index:number):Project {
   const a=project.adjacent
-  return index===1&&a ? {...project,room:{...project.room,width:a.width},finishes:a.finishes,furniture:a.furniture,openings:[...a.openings,a.connection]} : project
+  return index===1&&a ? {...project,room:{...project.room,name:a.name,width:a.width},finishes:a.finishes,furniture:a.furniture,openings:[...a.openings,a.connection]} : project
 }
 export function updateRoomProject(project:Project,index:number,update:(room:Project)=>Project):Project {
   if(index!==1||!project.adjacent)return update(project)
   const next=update(selectedRoomProject(project,1)),a=project.adjacent
-  return {...project,lighting:next.lighting,adjacent:{...a,width:next.room.width,finishes:next.finishes,furniture:next.furniture,
+  return {...project,lighting:next.lighting,adjacent:{...a,...(next.room.name!==undefined ? {name:next.room.name} : {}),width:next.room.width,finishes:next.finishes,furniture:next.furniture,
     openings:next.openings.filter(o=>o.id!==CONNECTION_ID)}}
 }
 export function connectingDoor():Opening {

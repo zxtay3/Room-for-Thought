@@ -692,3 +692,41 @@ test('group move in room two saves both rooms and undoes and redoes as one edit'
   history=historyReducer(history,{type:'undo'});assert.deepEqual(history.present,input)
   history=historyReducer(history,{type:'redo'});assert.deepEqual(history.present,next)
 })
+
+const {roomName,normaliseRoomName,parseRoomName,roomAreaLabel}=await load('roomNames')
+test('room names round-trip independently and legacy rooms keep distinct defaults',()=>{
+  assert.equal(roomName(twoRooms,0),'Room 1');assert.equal(roomName(twoRooms,1),'Room 2')
+  const named={...twoRooms,room:{...twoRooms.room,name:'Living room'},adjacent:{...twoRooms.adjacent,name:'Bedroom'}}
+  let saved
+  const storage={setItem:(_,text)=>{saved=text},getItem:()=>saved}
+  saveProject(storage,named);assert.deepEqual(loadProject(storage),named)
+  assert.equal(selectedRoomProject(named,1).room.name,'Bedroom')
+  assert.deepEqual(roomViews(named).rooms.map(r=>r.room.name),['Living room','Bedroom'])
+  const partlyNamed={...twoRooms,room:{...twoRooms.room,name:'Living room'}}
+  assert.equal(selectedRoomProject(partlyNamed,1).room.name,undefined)
+  assert.equal(roomName(partlyNamed,1),'Room 2')
+})
+test('renaming room two is one undo step and preserves room one and furniture',()=>{
+  const renamed=updateRoomProject(twoRooms,1,p=>({...p,room:{...p.room,name:'Study'}}))
+  assert.equal(renamed.adjacent.name,'Study')
+  assert.deepEqual(renamed.room,twoRooms.room)
+  assert.deepEqual(renamed.adjacent.furniture,twoRooms.adjacent.furniture)
+  let history=createHistory(twoRooms)
+  history=historyReducer(history,{type:'edit',update:()=>renamed})
+  assert.equal(history.past.length,1)
+  history=historyReducer(history,{type:'undo'});assert.deepEqual(history.present,twoRooms)
+  history=historyReducer(history,{type:'redo'});assert.deepEqual(history.present,renamed)
+  assert.deepEqual(parseProject(JSON.stringify(renamed)),renamed)
+})
+test('room names validate imports, trim drafts, fall back for blanks, and areas reflect dimensions',()=>{
+  assert.equal(normaliseRoomName('  Bedroom  ',1),'Bedroom')
+  assert.equal(normaliseRoomName('   ',1),'Room 2')
+  assert.equal(normaliseRoomName('x'.repeat(80),0).length,40)
+  assert.equal(parseRoomName('  客厅  '),'客厅')
+  for(const name of [123,null,{},'x'.repeat(41)]){
+    assert.throws(()=>parseProject(JSON.stringify({...project,room:{...project.room,name}})),/room name/)
+    assert.throws(()=>parseProject(JSON.stringify({...twoRooms,adjacent:{...twoRooms.adjacent,name}})),/room name/)
+  }
+  assert.equal(roomAreaLabel(4,3),'12.0 m²')
+  assert.equal(roomAreaLabel(4.5,3),'13.5 m²')
+})

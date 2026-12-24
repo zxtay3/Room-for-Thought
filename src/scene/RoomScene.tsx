@@ -1,3 +1,5 @@
+import RoomLabel from './RoomLabel'
+import { roomName } from '../lib/roomNames'
 import { PCFShadowMap } from 'three'
 import DraggableOpenings from './DraggableOpenings'
 import { wallTransform } from '../lib/walls'
@@ -68,6 +70,7 @@ export default function RoomScene({
 
                 {rooms.map(room => <group key={room.index} position={[room.x,0,0]} userData={{roomIndex:room.index}}
                   onClick={event=>{if(!walking&&!capturing&&room.index!==activeRoomIndex){event.stopPropagation();onRoomSelect(room.index)}}}>
+                  {floorPlan && !walking && <RoomLabel name={roomName(displayProject,room.index)} width={room.room.width} length={length} height={height} />}
                   <Room selectedOpeningId={!capturing && openingSelection?.roomIndex===room.index ? openingSelection.id : undefined}
                     onOpeningSelect={!walking && !capturing ? id=>onOpeningSelect(room.index,id) : undefined} width={room.room.width} length={length} height={height} hideWalls={floorPlan}
                     omitWall={layoutProject.adjacent && room.index===0 ? 'right' : undefined}

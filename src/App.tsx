@@ -1,3 +1,5 @@
+import RoomNameInput from './components/RoomNameInput'
+import { roomName } from './lib/roomNames'
 import { translateFurniture } from './lib/groupMove'
 import { transferFurniture } from './lib/transferFurniture'
 import { moveOpening } from './lib/openingDrag'
@@ -118,6 +120,7 @@ function App() {
   const maxRoomWidth = 10
   const widthStep = 0.5
   const floorArea = roomWidth * roomLength
+  const currentRoomName=roomName(layoutProject,activeRoomIndex)
 
   function updateLayout(width: number, length: number) {
     const error = openingError(openings, width, roomHeight, length)
@@ -233,7 +236,7 @@ function App() {
     walkthrough.current?.exit()
     setRoomIndex(destination);setOpeningSelection(null);setOpeningMessage('')
     setSelectedId(selectedItem.id)
-    setPlacementMessage(`${furnitureCatalogue[selectedItem.kind].label} moved to Room ${destination+1}.`)
+    setPlacementMessage(`${furnitureCatalogue[selectedItem.kind].label} moved to ${roomName(next,destination)}.`)
   }
 
   function setSelectedColour(colour: string | undefined) {
@@ -345,6 +348,8 @@ function App() {
             <DesignManager project={layoutProject} onLoad={loadDesign} />
           </div></details>
           <details open><summary>Room dimensions</summary><div className="panel-section">
+          <RoomNameInput key={`${activeRoomIndex}:${currentRoomName}`} name={currentRoomName} index={activeRoomIndex}
+            onCommit={name=>{dispatch({type:'end'});edit(project=>({...project,room:{...project.room,name}}))}} />
         <label>
           Room width: {roomWidth.toFixed(1)} m
           <input
@@ -423,7 +428,7 @@ function App() {
           </div></details>
           <details ref={openingPanel}><summary>Doors &amp; windows</summary><div className="panel-section">
         <fieldset>
-          <legend>Wall openings — Room {activeRoomIndex+1}</legend>
+          <legend>Wall openings — {currentRoomName}</legend>
           <label>Add to wall<select value={openingWall} onChange={event=>setOpeningWall(event.target.value as Wall)}>
             {WALLS.map(wall=><option key={wall} value={wall}>{wall[0].toUpperCase()+wall.slice(1)}</option>)}
           </select></label>
@@ -456,7 +461,7 @@ function App() {
               <FurnitureSlider itemId={CONNECTION_ID} label="Position from shared wall centre" unit="m" value={o.offset}
                 min={-(roomLength/2-o.width/2-.1)} max={roomLength/2-o.width/2-.1} step={.05}
                 onSlide={positionConnection} onCommit={offset=>{dispatch({type:'end'});return positionConnection(offset)}} />
-              <p>Connects Room 1 and Room 2. Width: {o.width.toFixed(2)} m; height: {o.height.toFixed(2)} m. The shared wall, hinge and size are fixed for this prototype.</p>
+              <p>Connects {roomName(layoutProject,0)} and {roomName(layoutProject,1)}. Width: {o.width.toFixed(2)} m; height: {o.height.toFixed(2)} m. The shared wall, hinge and size are fixed for this prototype.</p>
             </> : <>
             {(['offset','width','height','sillHeight'] as const).filter(key => o.kind !== 'door' || key !== 'sillHeight').map(key => (
               <label key={key} style={{display:'block'}}>
@@ -516,13 +521,13 @@ function App() {
         </aside>
         <section className="viewport-panel" aria-label="Interactive 3D room">
           <div className="viewport-toolbar">
-            <div><strong>Room preview</strong><span>{roomWidth.toFixed(1)} × {roomLength.toFixed(1)} m · {floorArea.toFixed(1)} m²</span></div>
+            <div><strong>{currentRoomName}</strong><span>{roomWidth.toFixed(1)} × {roomLength.toFixed(1)} m · {floorArea.toFixed(1)} m²</span></div>
         <div className="view-actions">
           <label>Editing room<select value={activeRoomIndex} onChange={event=>chooseRoom(Number(event.target.value))} disabled={walking || exporting}>
-            <option value={0}>Room 1</option>{layoutProject.adjacent && <option value={1}>Room 2</option>}
+            <option value={0}>{roomName(layoutProject,0)}</option>{layoutProject.adjacent && <option value={1}>{roomName(layoutProject,1)}</option>}
           </select></label>
           {!layoutProject.adjacent ? <button type="button" disabled={walking || exporting} onClick={addAdjacentRoom}>Add adjacent room</button> :
-            <button type="button" disabled={walking || exporting} onClick={()=>{dispatch({type:'edit',update:p=>{const next={...p};delete next.adjacent;return next}});setRoomIndex(0);setSelectedId(null)}}>Remove room 2</button>}
+            <button type="button" disabled={walking || exporting} onClick={()=>{dispatch({type:'edit',update:p=>{const next={...p};delete next.adjacent;return next}});setRoomIndex(0);setSelectedId(null)}}>Remove {roomName(layoutProject,1)}</button>}
 
           <button type="button" disabled={walking || exporting} onClick={exportImage}>{exporting ? 'Exporting…' : 'Export image'}</button>
           <button type="button" disabled={exporting} aria-pressed={!floorPlan && !walking} onClick={() => {walkthrough.current?.exit();setFloorPlan(false)}}>Overview</button>
@@ -573,7 +578,7 @@ function App() {
             <p>{walking ? 'WASD / arrows to walk · Mouse to look · Esc releases mouse · Overview returns to editing' : floorPlan ? 'Drag furniture or openings to move · Drag empty floor to pan · Scroll to zoom · Esc cancels dragging' : 'Drag furniture or openings to move · Drag the room to orbit · Scroll to zoom · Esc to cancel'}</p>
             {openings.some(o=>o.kind==='door') && <p>Outlined blue area: keep clear for the door’s full 90° swing.</p>}
             {hasBlockedDoor(furniture,openings,roomLength,roomWidth) && <p role="alert">Furniture blocks a door swing (red area). Move or resize the blocking items. This design can still be saved.</p>}
-            {layoutProject.adjacent && <p>Room {activeRoomIndex+1} selected. Rooms share depth and ceiling height; these are locked while connected. The 1 m doorway joins them. Removing room 2 is undoable.</p>}
+            {layoutProject.adjacent && <p>{currentRoomName} selected. Rooms share depth and ceiling height; these are locked while connected. The 1 m doorway joins them. Removing {roomName(layoutProject,1)} is undoable.</p>}
             {exportMessage && <p role="status">{exportMessage}</p>}
             {walkStatus.message && <p role="status">{walkStatus.message}</p>}
             <p className="placement-status" role="status">{placementMessage || 'Green footprint: valid placement. Red footprint: blocked.'}</p>
@@ -586,7 +591,7 @@ function App() {
           <FurnitureCatalogue onAdd={addFurniture} />
           <h3 className="selection-heading">Selected furniture</h3>
           <button type="button" disabled={!selectedItem} onClick={duplicateSelected}>Duplicate selected</button>
-          {layoutProject.adjacent && <button type="button" disabled={!selectedItem || walking || exporting} onClick={moveFurnitureToOtherRoom}>Move to Room {activeRoomIndex===0 ? 2 : 1}</button>}
+          {layoutProject.adjacent && <button type="button" disabled={!selectedItem || walking || exporting} onClick={moveFurnitureToOtherRoom}>Move to {roomName(layoutProject,1-activeRoomIndex)}</button>}
           <button type="button" className="counter" disabled={!selectedItem} onClick={deleteSelected}>Delete selected</button>
           <label>
             Selected furniture

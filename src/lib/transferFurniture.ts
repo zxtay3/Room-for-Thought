@@ -1,3 +1,4 @@
+import { roomName } from './roomNames'
 import type { Project } from './projectStorage'
 import { selectedRoomProject, updateRoomProject } from './adjacentRooms'
 import { findDuplicatePosition } from './collision'
@@ -12,7 +13,7 @@ export function transferFurniture(project:Project,sourceIndex:number,id:string):
   if(target.furniture.some(entry=>entry.id===id))return 'The destination already contains an item with this ID. No furniture was moved.'
   // Reuse the fixed-orientation placement search; preserve the original ID and dimensions.
   const placed=findDuplicatePosition(target.room.width,target.room.length,target.furniture,item,item.id,target.openings)
-  if(!placed)return `No free position found in Room ${targetIndex+1}. Move furniture, enlarge that room, or resize the item first.`
+  if(!placed)return `No free position found in ${roomName(project,targetIndex)}. Move furniture, enlarge that room, or resize the item first.`
   const removed=updateRoomProject(project,sourceIndex,room=>({...room,furniture:room.furniture.filter(entry=>entry.id!==id)}))
   return updateRoomProject(removed,targetIndex,room=>({...room,furniture:[...room.furniture,placed]}))
 }
