@@ -730,3 +730,28 @@ test('room names validate imports, trim drafts, fall back for blanks, and areas 
   assert.equal(roomAreaLabel(4,3),'12.0 m²')
   assert.equal(roomAreaLabel(4.5,3),'13.5 m²')
 })
+
+const {emptyRuler,rulerDistance,rulerStep}=await load('ruler')
+test('ruler previews, completes, freezes and restarts without changing the design',()=>{
+  const before=JSON.stringify(project)
+  const start={x:-2,z:1},end={x:1,z:5}
+  let state=rulerStep(emptyRuler,{type:'click',point:start})
+  state=rulerStep(state,{type:'hover',point:end})
+  assert.equal(state.end,null);assert.equal(rulerDistance(state.start,state.hover),5)
+  state=rulerStep(state,{type:'click',point:end})
+  assert.equal(state.hover,null);assert.equal(rulerDistance(state.start,state.end),5)
+  assert.equal(rulerStep(state,{type:'hover',point:{x:99,z:99}}),state)
+  const next=rulerStep(state,{type:'click',point:{x:0,z:0}})
+  assert.deepEqual(next,{start:{x:0,z:0},end:null,hover:null})
+  assert.deepEqual(rulerStep(next,{type:'clear'}),emptyRuler)
+  assert.deepEqual(emptyRuler,{start:null,end:null,hover:null})
+  assert.equal(JSON.stringify(project),before)
+})
+test('ruler handles zero distance, translated coordinates, and invalid points',()=>{
+  assert.equal(rulerDistance({x:1,z:1},{x:1,z:1}),0)
+  assert.equal(rulerDistance({x:5,z:-4},{x:8,z:0}),5)
+  assert.equal(rulerStep(emptyRuler,{type:'click',point:{x:NaN,z:0}}),emptyRuler)
+  assert.equal(rulerStep(emptyRuler,{type:'hover',point:{x:0,z:0}}),emptyRuler)
+  const state=rulerStep(emptyRuler,{type:'click',point:{x:0,z:0}})
+  assert.equal(rulerStep(state,{type:'click',point:{x:0,z:Infinity}}),state)
+})

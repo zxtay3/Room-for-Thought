@@ -103,6 +103,8 @@ function App() {
   const [snapEnabled,setSnapEnabled] = useState(false)
   const [gridSize,setGridSize] = useState(0.25)
   const [floorPlan,setFloorPlan] = useState(false)
+  const [measuring,setMeasuring] = useState(false)
+  const exitMeasuring=useCallback(()=>setMeasuring(false),[])
   const [walking,setWalking] = useState(false)
   const [walkStatus,setWalkStatus] = useState<WalkthroughStatus>({active:false,locked:false,message:''})
   const [cutaway, setCutaway] = useState(true)
@@ -530,8 +532,9 @@ function App() {
             <button type="button" disabled={walking || exporting} onClick={()=>{dispatch({type:'edit',update:p=>{const next={...p};delete next.adjacent;return next}});setRoomIndex(0);setSelectedId(null)}}>Remove {roomName(layoutProject,1)}</button>}
 
           <button type="button" disabled={walking || exporting} onClick={exportImage}>{exporting ? 'Exporting…' : 'Export image'}</button>
-          <button type="button" disabled={exporting} aria-pressed={!floorPlan && !walking} onClick={() => {walkthrough.current?.exit();setFloorPlan(false)}}>Overview</button>
+          <button type="button" disabled={exporting} aria-pressed={!floorPlan && !walking} onClick={() => {setMeasuring(false);walkthrough.current?.exit();setFloorPlan(false)}}>Overview</button>
           <button type="button" disabled={exporting} aria-pressed={floorPlan} onClick={() => {walkthrough.current?.exit();setFloorPlan(true)}}>Floor plan</button>
+          {floorPlan && <button type="button" disabled={exporting} aria-pressed={measuring} onClick={()=>setMeasuring(value=>!value)}>{measuring ? 'Exit measurement' : 'Measure distance'}</button>}
           <button type="button" disabled={floorPlan || exporting} title={floorPlan ? 'Switch to Overview to enter walkthrough' : undefined} aria-pressed={walking}
             onClick={() => walking ? walkthrough.current?.resume() : walkthrough.current?.enter()}>{walking ? 'Resume mouse-look' : 'Enter walkthrough'}</button>
         <label>
@@ -555,6 +558,7 @@ function App() {
           </div>
           <div className="viewport-stage">
           <RoomScene
+            measuring={measuring && floorPlan} onExitMeasuring={exitMeasuring}
             openingSelection={openingSelection} onOpeningSelect={selectOpening} onOpeningMove={moveSelectedOpening}
             layoutProject={layoutProject} activeRoomIndex={activeRoomIndex} onRoomSelect={chooseRoom}
             imageExporter={imageExporter}
@@ -575,7 +579,7 @@ function App() {
           />
           </div>
           <div className="viewport-footer">
-            <p>{walking ? 'WASD / arrows to walk · Mouse to look · Esc releases mouse · Overview returns to editing' : floorPlan ? 'Drag furniture or openings to move · Drag empty floor to pan · Scroll to zoom · Esc cancels dragging' : 'Drag furniture or openings to move · Drag the room to orbit · Scroll to zoom · Esc to cancel'}</p>
+            <p>{measuring && floorPlan ? 'Click two points to measure in metres · Scroll to zoom · Escape returns to editing · Measurements are temporary and excluded from exports' : walking ? 'WASD / arrows to walk · Mouse to look · Esc releases mouse · Overview returns to editing' : floorPlan ? 'Drag furniture or openings to move · Drag empty floor to pan · Scroll to zoom · Esc cancels dragging' : 'Drag furniture or openings to move · Drag the room to orbit · Scroll to zoom · Esc to cancel'}</p>
             {openings.some(o=>o.kind==='door') && <p>Outlined blue area: keep clear for the door’s full 90° swing.</p>}
             {hasBlockedDoor(furniture,openings,roomLength,roomWidth) && <p role="alert">Furniture blocks a door swing (red area). Move or resize the blocking items. This design can still be saved.</p>}
             {layoutProject.adjacent && <p>{currentRoomName} selected. Rooms share depth and ceiling height; these are locked while connected. The 1 m doorway joins them. Removing {roomName(layoutProject,1)} is undoable.</p>}

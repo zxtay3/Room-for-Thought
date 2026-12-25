@@ -14,7 +14,7 @@ function fitCamera(top: OrthographicCamera, viewHeight: number, aspect: number, 
   top.updateProjectionMatrix()
 }
 
-export default function ViewCamera({floorPlan,walking,width,length,height}: {floorPlan:boolean;walking:boolean;width:number;length:number;height:number}) {
+export default function ViewCamera({measuring=false,floorPlan,walking,width,length,height}: {measuring?:boolean;floorPlan:boolean;walking:boolean;width:number;length:number;height:number}) {
   const {camera,set,size} = useThree()
   const [overview] = useState(() => camera)
   const [top] = useState(() => Object.assign(new OrthographicCamera(-1,1,1,-1,0.1,100), {manual:true}))
@@ -32,7 +32,7 @@ export default function ViewCamera({floorPlan,walking,width,length,height}: {flo
     return () => { set({camera:overview}) }
   },[floorPlan,overview,top,set])
   return <OrbitControls key={floorPlan ? 'plan' : 'overview'} makeDefault
-    camera={floorPlan ? top : overview} enabled={!walking} enableRotate={!floorPlan}
+    camera={floorPlan ? top : overview} enabled={!walking} enableRotate={!floorPlan} enablePan={!measuring}
     target={floorPlan ? topTarget : overviewTarget} enableDamping={false}
     minDistance={2} maxDistance={30} minZoom={0.5} maxZoom={8}
     maxPolarAngle={Math.PI/2-0.05}

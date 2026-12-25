@@ -16,6 +16,7 @@ Imagine your space, then step inside. Room for Thought is a personal 3D room-pla
 - Shift-click or sidebar checkboxes select multiple items in one room; drag any selected item to move them together with atomic collision checks and Undo.
 - Optional 10 cm, 25 cm, or 50 cm grid snapping while dragging, with a matching floor grid.
 - Room-boundary and furniture-overlap checks, with valid/invalid drag previews.
+- A temporary two-point distance ruler in Floor plan, with live preview and metre readings.
 - Four-wall clearances for selected furniture, with dimension lines and live drag labels in floor-plan view.
 - Perspective overview, orthographic floor plan, and eye-level walkthrough views. The floor plan shows only the usable interior floor, with an outline marking its placement boundary.
 - Per-item colour presets and custom colours for generated furniture, with reset, saving, and undo; leather chair textures are preserved.
@@ -127,3 +128,9 @@ Snapping applies to the dragged item’s centre and uses the same movement for a
 ## Room names and floor areas
 
 Edit **Room name** under **Room dimensions**. Enter or leaving the field commits one rename; Escape restores the current name. Names are trimmed and limited to 40 characters; an empty name falls back to Room 1 or Room 2. Old design files use those defaults. Names are saved independently for both rooms and used by the room selector, opening settings, and furniture-transfer controls. Floor-plan labels show the name and width × length area to one decimal place in square metres. Labels update when dimensions change and remain in floor-plan image exports.
+
+## Measure a distance
+
+In **Floor plan**, choose **Measure distance**, click a starting point, then click an ending point. The dashed preview becomes a solid line with the straight-line distance in metres. The next click starts another measurement. Scroll to zoom; the measured distance remains in world units. Choose **Exit measurement**, press Escape, or switch to Overview to return to editing.
+
+The ruler uses the clicked points projected onto the floor plane. It does not snap to furniture edges or the editor grid. While measuring, canvas clicks do not select, drag, or pan furniture/openings. Measurements are temporary, do not affect saved designs or Undo/Redo, and are excluded from exported images. Changing rooms or room dimensions clears the current measurement.

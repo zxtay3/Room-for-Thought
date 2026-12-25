@@ -1,3 +1,4 @@
+import DistanceRuler from './DistanceRuler'
 import RoomLabel from './RoomLabel'
 import { roomName } from '../lib/roomNames'
 import { PCFShadowMap } from 'three'
@@ -24,6 +25,8 @@ import DraggableFurniture from './DraggableFurniture'
 import type { FurnitureItem } from '../lib/furniture'
 
 type RoomSceneProps = {
+    measuring: boolean
+    onExitMeasuring: ()=>void
     openingSelection: {roomIndex:number;id:string} | null
     onOpeningSelect: (roomIndex:number,id:string)=>void
     onOpeningMove: (roomIndex:number,id:string,offset:number)=>void
@@ -53,7 +56,7 @@ type RoomSceneProps = {
 }
 
 export default function RoomScene({
-    openingSelection, onOpeningSelect, onOpeningMove, layoutProject, activeRoomIndex, onRoomSelect, imageExporter, snapEnabled, gridSize, floorPlan, walking, walkthrough, onWalkStatus, onWalking, height, cutaway, lighting, selectedIds, onSelect, onMove, onFeedback,
+    measuring, onExitMeasuring, openingSelection, onOpeningSelect, onOpeningMove, layoutProject, activeRoomIndex, onRoomSelect, imageExporter, snapEnabled, gridSize, floorPlan, walking, walkthrough, onWalkStatus, onWalking, height, cutaway, lighting, selectedIds, onSelect, onMove, onFeedback,
 }: RoomSceneProps) {
     const [capturing,setCapturing] = useState(false)
     const [openingPreview,setOpeningPreview]=useState<Project|null>(null)
@@ -63,16 +66,16 @@ export default function RoomScene({
     const active=rooms[activeRoomIndex] ?? rooms[0]
     return (
         <div className="room-canvas">
-            <Canvas shadows={{type:PCFShadowMap}} onPointerMissed={() => { if (!walking && !capturing) onSelect(null) }} camera={{ position: [8, 10, 8], fov: 50 }}>
+            <Canvas shadows={{type:PCFShadowMap}} onPointerMissed={() => { if (!walking && !capturing && !measuring) onSelect(null) }} camera={{ position: [8, 10, 8], fov: 50 }}>
                 <color attach="background" args={['#edf1f5']} />
 
                 <RoomLighting width={totalWidth} length={length} height={height} lighting={lighting} />
 
                 {rooms.map(room => <group key={room.index} position={[room.x,0,0]} userData={{roomIndex:room.index}}
-                  onClick={event=>{if(!walking&&!capturing&&room.index!==activeRoomIndex){event.stopPropagation();onRoomSelect(room.index)}}}>
+                  onClick={event=>{if(!walking&&!capturing&&!measuring&&room.index!==activeRoomIndex){event.stopPropagation();onRoomSelect(room.index)}}}>
                   {floorPlan && !walking && <RoomLabel name={roomName(displayProject,room.index)} width={room.room.width} length={length} height={height} />}
                   <Room selectedOpeningId={!capturing && openingSelection?.roomIndex===room.index ? openingSelection.id : undefined}
-                    onOpeningSelect={!walking && !capturing ? id=>onOpeningSelect(room.index,id) : undefined} width={room.room.width} length={length} height={height} hideWalls={floorPlan}
+                    onOpeningSelect={!walking && !capturing && !measuring ? id=>onOpeningSelect(room.index,id) : undefined} width={room.room.width} length={length} height={height} hideWalls={floorPlan}
                     omitWall={layoutProject.adjacent && room.index===0 ? 'right' : undefined}
                     sharedWall={layoutProject.adjacent && room.index===1 ? 'left' : undefined}
                     cutaway={walking ? false : cutaway} openings={room.openings} finishes={room.finishes} />
@@ -80,7 +83,7 @@ export default function RoomScene({
                     const t=wallTransform(door.wall,room.room.width,length)
                     return <group key={door.id} position={[t.x,0,t.z]} rotation={[0,t.rotation,0]}>
                       <mesh userData={{openingId:door.id}} position={[door.offset,.035,0]} rotation={[-Math.PI/2,0,0]}
-                        onClick={event=>{event.stopPropagation();onOpeningSelect(room.index,door.id)}}>
+                        onClick={event=>{if(measuring)return;event.stopPropagation();onOpeningSelect(room.index,door.id)}}>
                         <planeGeometry args={[door.width,.22]} />
                         <meshBasicMaterial color={openingSelection?.roomIndex===room.index && openingSelection.id===door.id ? '#3b82f6' : door.kind==='door' ? '#98734f' : '#69b6cf'} toneMapped={false} />
                       </mesh>
@@ -89,8 +92,8 @@ export default function RoomScene({
                   {snapEnabled && !walking && !capturing && <FloorGrid width={room.room.width} length={length} spacing={gridSize} />}
                   {!walking && !capturing && <DoorClearances width={room.room.width} floorColour={room.finishes.floorColor} openings={room.openings} length={length} furniture={room.furniture} />}
                   <DraggableFurniture originX={room.x} roomIndex={room.index} openings={room.openings} cleanRender={capturing}
-                    showMeasurements={floorPlan && !walking && !capturing && room.index===activeRoomIndex}
-                    snapEnabled={snapEnabled} gridSize={gridSize} enabled={!walking && !capturing && room.index===activeRoomIndex}
+                    showMeasurements={floorPlan && !measuring && !walking && !capturing && room.index===activeRoomIndex}
+                    snapEnabled={snapEnabled} gridSize={gridSize} enabled={!measuring && !walking && !capturing && room.index===activeRoomIndex}
                     furniture={room.furniture} width={room.room.width} length={length}
                     revision={JSON.stringify({height,openings:room.openings,finishes:room.finishes})}
                     selectedIds={capturing || room.index!==activeRoomIndex ? [] : selectedIds}
@@ -101,10 +104,11 @@ export default function RoomScene({
                   <meshStandardMaterial color={rooms[0].finishes.floorColor} />
                 </mesh>}
 
-                <DraggableOpenings project={layoutProject} floorPlan={floorPlan} enabled={!walking && !capturing}
+                <DraggableOpenings project={layoutProject} floorPlan={floorPlan} enabled={!measuring && !walking && !capturing}
                   snapEnabled={snapEnabled} gridSize={gridSize} onSelect={onOpeningSelect} onMove={onOpeningMove}
                   onPreview={setOpeningPreview} onFeedback={onFeedback} />
-                <ViewCamera floorPlan={floorPlan} walking={walking || capturing} width={totalWidth} length={length} height={height} />
+                {measuring && <DistanceRuler key={`${activeRoomIndex}:${totalWidth}:${length}`} visible={!capturing} onExit={onExitMeasuring} />}
+                <ViewCamera measuring={measuring} floorPlan={floorPlan} walking={walking || capturing} width={totalWidth} length={length} height={height} />
                 <ImageExporter actions={imageExporter} capturing={capturing} onCapturing={setCapturing} />
                 <Walkthrough layoutProject={layoutProject} activeRoomIndex={activeRoomIndex} actions={walkthrough} onStatus={onWalkStatus} width={active.room.width} length={length} height={height} furniture={active.furniture} onActive={onWalking} />
             </Canvas>

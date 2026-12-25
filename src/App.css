@@ -114,3 +114,6 @@ p[role='status']:empty { display:none; }
 .furniture-colours { display:flex; gap:8px; margin-bottom:12px; flex-wrap:wrap; }
 .furniture-colours button { width:30px; height:30px; padding:0; border:2px solid white; box-shadow:0 0 0 1px #a5b5ad; }
 .furniture-colours button[aria-pressed='true'] { outline:3px solid #2563eb; outline-offset:2px; }
+
+.distance-ruler { display:block; pointer-events:none; overflow:hidden; }
+.ruler-instructions { position:absolute; top:8px; left:8px; right:8px; width:fit-content; padding:6px 10px; border-radius:5px; background:#fff8e8; color:#78350f; font-size:12px; pointer-events:none; }
