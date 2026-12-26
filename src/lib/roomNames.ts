@@ -1,7 +1,7 @@
 import type { Project } from './projectStorage'
 export const MAX_ROOM_NAME = 40
 export function roomName(project: Project, index: number): string {
-  return (index===1 ? project.adjacent?.name : project.room.name)?.trim() || `Room ${index+1}`
+  return (project.layout ? project.layout.rooms[index]?.name : index===1 ? project.adjacent?.name : project.room.name)?.trim() || `Room ${index+1}`
 }
 export function normaliseRoomName(value: string, index: number): string {
   return value.trim().slice(0,MAX_ROOM_NAME) || `Room ${index+1}`

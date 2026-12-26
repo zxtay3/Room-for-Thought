@@ -47,11 +47,11 @@ export default function DraggableOpenings(props:Props) {
       const index=owner?.userData.roomIndex,room=rooms.find(r=>r.index===index),opening=room?.openings.find(o=>o.id===id)
       if(!room||!opening)return
       const t=wallTransform(opening.wall,room.room.width,room.room.length)
-      const plane=floorPlan ? new Plane(new Vector3(0,1,0),0) : new Plane().setFromNormalAndCoplanarPoint(new Vector3(Math.sin(t.rotation),0,Math.cos(t.rotation)),new Vector3(room.x+t.x,0,t.z))
+      const plane=floorPlan ? new Plane(new Vector3(0,1,0),0) : new Plane().setFromNormalAndCoplanarPoint(new Vector3(Math.sin(t.rotation),0,Math.cos(t.rotation)),new Vector3(room.x+t.x,0,room.z+t.z))
       if(!ray.ray.intersectPlane(plane,point))return
       event.preventDefault();event.stopImmediatePropagation();suppressClick=true
       drag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,room:room.index,id,wall:opening.wall,plane,
-        grab:wallOffsetAt(opening.wall,room.room.width,room.room.length,room.x,point.x,point.z)-opening.offset,
+        grab:wallOffsetAt(opening.wall,room.room.width,room.room.length,room.x,point.x,point.z,room.z)-opening.offset,
         active:false,orbitEnabled:orbit?.enabled??true,candidate:null}
       if(orbit)orbit.enabled=false
       canvas.setPointerCapture(event.pointerId)
@@ -64,7 +64,7 @@ export default function DraggableOpenings(props:Props) {
       drag.active=true;cast(event)
       if(!ray.ray.intersectPlane(drag.plane,point)){drag.candidate=null;return}
       const room=rooms[drag.room]
-      let offset=wallOffsetAt(drag.wall,room.room.width,room.room.length,room.x,point.x,point.z)-drag.grab
+      let offset=wallOffsetAt(drag.wall,room.room.width,room.room.length,room.x,point.x,point.z,room.z)-drag.grab
       if(snapEnabled)offset=snapToGrid(offset,gridSize)
       const next=moveOpening(project,drag.room,drag.id,offset)
       drag.candidate=typeof next==='string'?null:offset

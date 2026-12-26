@@ -56,8 +56,8 @@ export default function Walkthrough({layoutProject,activeRoomIndex,actions,onSta
     const candidates=[views[activeRoomIndex],...views.filter(r=>r.index!==activeRoomIndex)]
     let start: {x:number;z:number} | null = null
     for(const room of candidates){
-      const local=findWalkStart(room.room.width,length,room.furniture)
-      if(local && canStandInLayout(local.x+room.x,local.z,layoutProject)){start={x:local.x+room.x,z:local.z};break}
+      const local=findWalkStart(room.room.width,room.room.length,room.furniture)
+      if(local && canStandInLayout(local.x+room.x,local.z+room.z,layoutProject)){start={x:local.x+room.x,z:local.z+room.z};break}
     }
     if(!start){setMessage('No free starting position found. Move furniture or enlarge the room.');return}
     session.current={position:camera.position.clone(),quaternion:camera.quaternion.clone()}

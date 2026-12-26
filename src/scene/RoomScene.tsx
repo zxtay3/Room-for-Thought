@@ -1,3 +1,4 @@
+import { sharedInterval, oppositeWall } from '../lib/multiRooms'
 import DistanceRuler from './DistanceRuler'
 import RoomLabel from './RoomLabel'
 import { roomName } from '../lib/roomNames'
@@ -61,8 +62,8 @@ export default function RoomScene({
     const [capturing,setCapturing] = useState(false)
     const [openingPreview,setOpeningPreview]=useState<Project|null>(null)
     const displayProject=capturing ? layoutProject : openingPreview ?? layoutProject
-    const {rooms,totalWidth}=useMemo(()=>roomViews(displayProject),[displayProject])
-    const length=layoutProject.room.length
+    const {rooms,totalWidth,totalLength}=useMemo(()=>roomViews(displayProject),[displayProject])
+    const length=totalLength
     const active=rooms[activeRoomIndex] ?? rooms[0]
     return (
         <div className="room-canvas">
@@ -71,16 +72,19 @@ export default function RoomScene({
 
                 <RoomLighting width={totalWidth} length={length} height={height} lighting={lighting} />
 
-                {rooms.map(room => <group key={room.index} position={[room.x,0,0]} userData={{roomIndex:room.index}}
+                {rooms.map(room => <group key={room.index} position={[room.x,0,room.z]} userData={{roomIndex:room.index}}
                   onClick={event=>{if(!walking&&!capturing&&!measuring&&room.index!==activeRoomIndex){event.stopPropagation();onRoomSelect(room.index)}}}>
-                  {floorPlan && !walking && <RoomLabel name={roomName(displayProject,room.index)} width={room.room.width} length={length} height={height} />}
-                  <Room selectedOpeningId={!capturing && openingSelection?.roomIndex===room.index ? openingSelection.id : undefined}
-                    onOpeningSelect={!walking && !capturing && !measuring ? id=>onOpeningSelect(room.index,id) : undefined} width={room.room.width} length={length} height={height} hideWalls={floorPlan}
+                  {floorPlan && !walking && <RoomLabel name={roomName(displayProject,room.index)} width={room.room.width} length={room.room.length} height={height} />}
+                  <Room joined={!!displayProject.layout}
+                    sharedWalls={displayProject.layout?.connections.filter(c=>c.parent===displayProject.layout!.rooms[room.index].id||c.child===displayProject.layout!.rooms[room.index].id).map(c=>c.parent===displayProject.layout!.rooms[room.index].id?c.wall:oppositeWall[c.wall])}
+                    exclusions={displayProject.layout ? Object.fromEntries(['back','front','left','right'].map(w=>[w,displayProject.layout!.connections.filter(c=>c.parent===displayProject.layout!.rooms[room.index].id&&c.wall===w).map(c=>{const interval=sharedInterval(displayProject.layout!,c);return {low:interval.low-.15,high:interval.high+.15}})])) : undefined}
+                    selectedOpeningId={!capturing && openingSelection?.roomIndex===room.index ? openingSelection.id : undefined}
+                    onOpeningSelect={!walking && !capturing && !measuring ? id=>onOpeningSelect(room.index,id) : undefined} width={room.room.width} length={room.room.length} height={height} hideWalls={floorPlan}
                     omitWall={layoutProject.adjacent && room.index===0 ? 'right' : undefined}
                     sharedWall={layoutProject.adjacent && room.index===1 ? 'left' : undefined}
                     cutaway={walking ? false : cutaway} openings={room.openings} finishes={room.finishes} />
                   {floorPlan && !walking && !capturing && room.openings.map(door=>{
-                    const t=wallTransform(door.wall,room.room.width,length)
+                    const t=wallTransform(door.wall,room.room.width,room.room.length)
                     return <group key={door.id} position={[t.x,0,t.z]} rotation={[0,t.rotation,0]}>
                       <mesh userData={{openingId:door.id}} position={[door.offset,.035,0]} rotation={[-Math.PI/2,0,0]}
                         onClick={event=>{if(measuring)return;event.stopPropagation();onOpeningSelect(room.index,door.id)}}>
@@ -89,12 +93,12 @@ export default function RoomScene({
                       </mesh>
                     </group>
                   })}
-                  {snapEnabled && !walking && !capturing && <FloorGrid width={room.room.width} length={length} spacing={gridSize} />}
-                  {!walking && !capturing && <DoorClearances width={room.room.width} floorColour={room.finishes.floorColor} openings={room.openings} length={length} furniture={room.furniture} />}
-                  <DraggableFurniture originX={room.x} roomIndex={room.index} openings={room.openings} cleanRender={capturing}
+                  {snapEnabled && !walking && !capturing && <FloorGrid width={room.room.width} length={room.room.length} spacing={gridSize} />}
+                  {!walking && !capturing && <DoorClearances width={room.room.width} floorColour={room.finishes.floorColor} openings={room.openings} length={room.room.length} furniture={room.furniture} />}
+                  <DraggableFurniture originX={room.x} originZ={room.z} roomIndex={room.index} openings={room.openings} cleanRender={capturing}
                     showMeasurements={floorPlan && !measuring && !walking && !capturing && room.index===activeRoomIndex}
                     snapEnabled={snapEnabled} gridSize={gridSize} enabled={!measuring && !walking && !capturing && room.index===activeRoomIndex}
-                    furniture={room.furniture} width={room.room.width} length={length}
+                    furniture={room.furniture} width={room.room.width} length={room.room.length}
                     revision={JSON.stringify({height,openings:room.openings,finishes:room.finishes})}
                     selectedIds={capturing || room.index!==activeRoomIndex ? [] : selectedIds}
                     onSelect={onSelect} onMove={onMove} onFeedback={onFeedback} />
@@ -110,7 +114,7 @@ export default function RoomScene({
                 {measuring && <DistanceRuler key={`${activeRoomIndex}:${totalWidth}:${length}`} visible={!capturing} onExit={onExitMeasuring} />}
                 <ViewCamera measuring={measuring} floorPlan={floorPlan} walking={walking || capturing} width={totalWidth} length={length} height={height} />
                 <ImageExporter actions={imageExporter} capturing={capturing} onCapturing={setCapturing} />
-                <Walkthrough layoutProject={layoutProject} activeRoomIndex={activeRoomIndex} actions={walkthrough} onStatus={onWalkStatus} width={active.room.width} length={length} height={height} furniture={active.furniture} onActive={onWalking} />
+                <Walkthrough layoutProject={layoutProject} activeRoomIndex={activeRoomIndex} actions={walkthrough} onStatus={onWalkStatus} width={active.room.width} length={active.room.length} height={height} furniture={active.furniture} onActive={onWalking} />
             </Canvas>
             {walking && <div className="walkthrough-overlay"><span className="walkthrough-crosshair" aria-hidden="true">+</span></div>}
         </div>

@@ -1,3 +1,5 @@
+import { layoutError, withLayout } from './multiRooms'
+import type { Layout } from './multiRooms'
 import { parseRoomName } from './roomNames'
 import { furnitureDimensions, validDimensions, isFurnitureKind, validFurnitureColour } from './furniture'
 import type { FurnitureDimensions } from './furniture'
@@ -14,7 +16,8 @@ import type { FurnitureItem } from './furniture'
 export const PROJECT_KEY = 'interior-design-project'
 
 export type Project = {
-  version: 10
+  version: 10 | 11
+  layout?: Layout
   adjacent?: {name?:string; width:number; furniture:FurnitureItem[]; finishes:Finishes; openings:Opening[]; connection:Opening}
   room: { name?: string; width: number; length: number; height: number }
   lighting: Lighting
@@ -33,6 +36,19 @@ function isNumber(value: unknown): value is number {
 
 export function parseProject(text: string): Project {
   const value: unknown = JSON.parse(text)
+  if (isRecord(value) && value.version===11) {
+    if(!isRecord(value.layout)||!Array.isArray(value.layout.rooms)||!Array.isArray(value.layout.connections)||!value.layout.rooms.length)throw new Error('Invalid room layout.')
+    const base=parseProject(JSON.stringify({...value,version:10,adjacent:undefined,layout:undefined}))
+    const rooms=value.layout.rooms.map((r:unknown)=>{
+      if(!isRecord(r)||typeof r.id!=='string')throw new Error('Invalid room.')
+      const parsed=parseProject(JSON.stringify({version:10,room:{name:r.name,width:r.width,length:r.length,height:base.room.height},lighting:base.lighting,finishes:r.finishes,furniture:r.furniture,openings:r.openings}))
+      return {id:r.id,name:parsed.room.name,width:parsed.room.width,length:parsed.room.length,finishes:parsed.finishes,furniture:parsed.furniture,openings:parsed.openings}
+    })
+    const next=withLayout(base,{rooms,connections:value.layout.connections as Layout['connections']})
+    const error=layoutError(next)
+    if(error)throw new Error(error)
+    return next
+  }
   if (!isRecord(value) || (value.version !== 1 && value.version !== 2 && value.version !== 3 && value.version !== 4 && value.version !== 5 && value.version !== 6 && value.version !== 7 && value.version !== 8 && value.version !== 9 && value.version !== 10)) {
     throw new Error('This save has an unsupported format.')
   }
@@ -84,7 +100,7 @@ export function parseProject(text: string): Project {
   })
   if (hasOverlaps(furniture)) throw new Error('Saved furniture overlaps.')
   const openings: Opening[] = value.version >= 3 ? value.openings as Opening[] : []
-  if (!Array.isArray(openings)) throw new Error('Invalid saved openings.')
+  if (!Array.isArray(openings) || openings.some(o=>o?.passage!==undefined)) throw new Error('Invalid saved openings.')
   const error = openingError(openings, width, height, length)
   if (error) throw new Error(error)
   const finishes = value.version >= 4 ? parseFinishes(value.finishes) : { ...defaultFinishes }

@@ -1,6 +1,7 @@
 import { WALLS, wallSpan } from './walls'
 import type { Wall } from './walls'
 export type Opening = {
+  passage?: boolean
   id: string
   kind: 'door' | 'window'
   hingeSide?: 'left' | 'right'

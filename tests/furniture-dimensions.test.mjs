@@ -755,3 +755,182 @@ test('ruler handles zero distance, translated coordinates, and invalid points',(
   const state=rulerStep(emptyRuler,{type:'click',point:{x:0,z:0}})
   assert.equal(rulerStep(state,{type:'click',point:{x:0,z:Infinity}}),state)
 })
+
+const {attachRoom,layoutError,layoutPositions,asLayout,withLayout,removeLayoutRoom,editConnection,roomOpenings,sharedInterval}=await load('multiRooms')
+const emptyLayoutBase={...project,room:{width:4,length:3,height:2.6},furniture:[]}
+function attach(p,index=0,wall='right',width=4,length=3,shift=0,id=`room-${(p.layout?.rooms.length??1)+1}`){
+  const next=attachRoom(p,index,wall,width,length,shift,id)
+  assert.equal(typeof next,'object',String(next))
+  return next
+}
+
+test('four-wall attachment shares one wall and transforms door positions on both sides',()=>{
+  for(const wall of ['left','right','front','back']){
+    const p=attach(emptyLayoutBase,0,wall,3,2,.25)
+    const views=roomViews(p),c=p.layout.connections[0]
+    assert.equal(views.rooms.length,2)
+    assert.equal(layoutError(p),null)
+    const parent=views.rooms[0],child=views.rooms[1]
+    const [px,pz]=wallPoint(wall,parent.room.width,parent.room.length,c.offset,0)
+    const door=child.openings[0]
+    const [cx,cz]=wallPoint(door.wall,child.room.width,child.room.length,door.offset,0)
+    assert(Math.abs(parent.x+px-child.x-cx)<1e-8)
+    assert(Math.abs(parent.z+pz-child.z-cz)<1e-8)
+    assert(parent.openings[0].passage)
+    assert(!door.passage)
+  }
+})
+
+test('branching layouts support independent sizes, names, finishes, colours and leather furniture',()=>{
+  let p=attach(emptyLayoutBase)
+  p=attach(p,0,'back',2,4,0,'study')
+  p=attach(p,1,'right',3,5,0,'bedroom')
+  p=updateRoomProject(p,2,r=>({...r,room:{...r.room,name:'Study'},finishes:{...r.finishes,wallColor:'#abcdef'},furniture:[{...item,colour:'#123456'}]}))
+  assert.equal(roomViews(p).rooms.length,4)
+  assert.equal(roomName(p,2),'Study')
+  assert.equal(selectedRoomProject(p,2).room.length,4)
+  assert.equal(selectedRoomProject(p,0).room.length,3)
+  assert.equal(selectedRoomProject(p,2).furniture[0].colour,'#123456')
+  assert.equal(layoutError(p),null)
+  const parsed=parseProject(JSON.stringify(p))
+  assert.deepEqual(JSON.parse(JSON.stringify(parsed)),JSON.parse(JSON.stringify(p)))
+  const moved=transferFurniture(p,2,item.id,3)
+  assert.equal(typeof moved,'object')
+  assert.equal(selectedRoomProject(moved,2).furniture.length,0)
+  assert.equal(selectedRoomProject(moved,3).furniture[0].colour,'#123456')
+})
+
+test('partial shared walls reserve only the joined section and reject collisions and insufficient overlap',()=>{
+  const base={...emptyLayoutBase,room:{width:6,length:6,height:2.6},openings:[{id:'outer-window',kind:'window',wall:'right',offset:-2,width:.8,height:1,sillHeight:.9}]}
+  const p=attach(base,0,'right',3,2,1,'small')
+  assert.deepEqual(sharedInterval(p.layout,p.layout.connections[0]),{low:0,high:2})
+  assert.match(attachRoom(base,0,'right',3,2,-2,'blocked'),/openings/)
+  assert.match(attachRoom(p,0,'right',3,2,1,'overlap'),/overlap|openings/)
+  assert.match(attachRoom(p,0,'back',3,2,10,'detached'),/connecting door|inside the wall/)
+  assert.match(attachRoom(p,0,'left',0,2,0,'tiny'),/sizes/)
+})
+
+test('resizing reflows descendants and rejects room overlaps or a doorway outside the shared section',()=>{
+  let p=attach(emptyLayoutBase,0,'right',4,5)
+  p=attach(p,1,'back',3,3,-1,'third')
+  const resized=updateRoomProject(p,0,r=>({...r,room:{...r.room,width:6,length:4}}))
+  assert.equal(layoutError(resized),null)
+  const rooms=layoutPositions(resized.layout).rooms
+  assert(Math.abs(rooms[1].x-rooms[0].x-5.15)<1e-8)
+  const tooNarrow=updateRoomProject(p,1,r=>({...r,room:{...r.room,length:1}}))
+  assert.match(layoutError(tooNarrow),/inside the wall|shared wall/)
+  const colliding=updateRoomProject(p,0,r=>({...r,room:{...r.room,length:10}}))
+  // Growing along an unrelated branch must not silently intersect its walls.
+  assert.equal(typeof layoutError(colliding),'string')
+})
+
+test('connection position and hinge edits are shared, preserve other doors and reject blocked furniture',()=>{
+  const p=attach(attach(emptyLayoutBase),1,'right',4,3,0,'third'),id=p.layout.connections[0].id
+  const moved=editConnection(p,1,id,{offset:.3,hingeSide:'right'})
+  assert.equal(typeof moved,'object')
+  assert.equal(roomOpenings(moved.layout,moved.layout.rooms[0].id)[0].offset,-.3)
+  assert.equal(roomOpenings(moved.layout,moved.layout.rooms[1].id)[0].offset,.3)
+  assert.equal(moved.layout.connections[0].hingeSide,'right')
+  assert.deepEqual(moved.layout.connections[1],p.layout.connections[1])
+  assert.equal(typeof editConnection(p,1,id,{offset:5}),'string')
+  const obstructed=updateRoomProject(p,1,r=>({...r,furniture:[{id:'block',kind:'chair',x:-1.6,z:.65,rotation:0}]}))
+  assert.equal(typeof layoutError(obstructed),'string')
+})
+
+test('multiple-room save files, browser backups and Undo/Redo retain the complete graph',async()=>{
+  const p=attach(attach(emptyLayoutBase),1,'front',3,4,0,'third')
+  const {parseDesignFile,writeDesignFile}=await load('designFiles')
+  let fileText
+  await writeDesignFile({createWritable:async()=>({write:async text=>{fileText=text},close:async()=>{}})},{name:'Three rooms',project:p})
+  assert.deepEqual(JSON.parse(JSON.stringify(parseDesignFile(fileText,'test.json').project)),JSON.parse(JSON.stringify(p)))
+  let text
+  const storage={setItem:(_,v)=>{text=v},getItem:()=>text}
+  saveProject(storage,p)
+  assert.equal(loadProject(storage).layout.rooms.length,3)
+  let history=createHistory(emptyLayoutBase)
+  history=historyReducer(history,{type:'edit',update:()=>p})
+  assert.equal(history.past.length,1)
+  history=historyReducer(history,{type:'undo'})
+  assert.equal(history.present.layout,undefined)
+  history=historyReducer(history,{type:'redo'})
+  assert.deepEqual(history.present,p)
+  assert.equal(typeof removeLayoutRoom(p,1),'string')
+  const removed=removeLayoutRoom(p,2)
+  assert.equal(removed.layout.rooms.length,2)
+  assert.equal(removed.layout.connections.length,1)
+  history=historyReducer(history,{type:'edit',update:()=>removed})
+  history=historyReducer(history,{type:'undo'})
+  assert.deepEqual(history.present,p)
+})
+
+test('legacy two-room migration preserves its door, furniture and finishes when a third room is attached',()=>{
+  const migrated=attach(twoRooms,1,'right',4,3,0,'third')
+  assert.equal(migrated.adjacent,undefined)
+  assert.equal(migrated.version,11)
+  assert.equal(migrated.layout.connections[0].id,'shared-connecting-door')
+  assert.equal(migrated.layout.connections[0].offset,-twoRooms.adjacent.connection.offset)
+  assert.deepEqual(migrated.layout.rooms[1].furniture,twoRooms.adjacent.furniture)
+  assert.deepEqual(migrated.layout.rooms[0].finishes,twoRooms.finishes)
+  assert.equal(parseProject(JSON.stringify(twoRooms)).version,10)
+  assert.deepEqual(asLayout(migrated),migrated.layout)
+})
+
+test('malformed layouts reject cycles, missing connections, duplicate identities and invalid doorway data',()=>{
+  const p=attach(attach(emptyLayoutBase),1,'right',4,3,0,'third')
+  for(const mutate of [
+    q=>q.layout.connections.pop(),
+    q=>q.layout.rooms[1].id=q.layout.rooms[0].id,
+    q=>q.layout.connections[0].parent='missing',
+    q=>q.layout.connections[0].parent='third',
+    q=>q.layout.connections[0].wall='ceiling',
+    q=>q.layout.connections[0].offset=20,
+    q=>q.layout.connections[0].width=.1,
+    q=>q.layout.connections[0]=null,
+    q=>q.layout.rooms[1].furniture=[{...item,x:20}],
+    q=>q.layout.rooms[1].openings=[{...roomOpenings(q.layout,q.layout.rooms[1].id)[0]}],
+  ]){
+    const copy=structuredClone(p);mutate(copy)
+    assert.throws(()=>parseProject(JSON.stringify(copy)))
+  }
+  assert.equal(layoutError(withLayout(p,p.layout)),null)
+})
+
+test('walkthrough crosses all four connecting doors and blocks solid walls, panels and empty layout gaps',()=>{
+  for(const wall of ['left','right','front','back']){
+    const p=attach(emptyLayoutBase,0,wall,4,3,0)
+    const views=roomViews(p),r=views.rooms[0],d=r.openings[0]
+    const t=wallTransform(wall,r.room.width,r.room.length)
+    const centre={x:r.x+t.x+d.offset*Math.cos(t.rotation),z:r.z+t.z-d.offset*Math.sin(t.rotation)}
+    assert(canStandInLayout(centre.x,centre.z,p),wall)
+    for(const direction of [-1,1]){
+      const result=layoutWalkStep(centre.x,centre.z,direction*Math.sin(t.rotation)*.8,direction*Math.cos(t.rotation)*.8,p)
+      assert(Math.hypot(result.x-centre.x,result.z-centre.z)>.79,wall)
+    }
+    assert(!canStandInLayout(centre.x+Math.cos(t.rotation),centre.z-Math.sin(t.rotation),p))
+    const child=views.rooms[1],door=child.openings[0]
+    const [panelX,panelZ]=wallPoint(door.wall,child.room.width,child.room.length,door.offset+doorHinge(door).pivotX,.45)
+    assert(!canStandInLayout(child.x+panelX,child.z+panelZ,p))
+  }
+  const p=attach(attach(emptyLayoutBase),1,'back',3,3,0,'third'),rooms=roomViews(p).rooms
+  assert(!canStandInLayout(rooms[0].x,rooms[2].z,p))
+  assert(!canStandInLayout(NaN,0,p))
+})
+
+test('opening drags subtract both room coordinates in a translated layout',()=>{
+  for(const wall of ['left','right','front','back']){
+    const [x,z]=wallPoint(wall,4,3,.35,0)
+    assert(Math.abs(wallOffsetAt(wall,4,3,8,x+8,z-7,-7)-.35)<1e-9)
+  }
+})
+
+test('unconnected parallel walls leave enough space for both wall thicknesses',()=>{
+  const base={...emptyLayoutBase,room:{width:8,length:6,height:2.6}}
+  const first=attach(base,0,'back',2,3,-2,'left-branch')
+  assert.equal(typeof attachRoom(first,0,'back',2,3,.2,'near-branch'),'string')
+  assert.equal(typeof attachRoom(first,0,'back',2,3,.3,'clear-branch'),'object')
+})
+
+test('saved exterior doors cannot impersonate derived connecting passages',()=>{
+  const door={id:'fake',kind:'door',wall:'back',offset:0,width:1,height:2.1,sillHeight:0,passage:true}
+  assert.throws(()=>parseProject(JSON.stringify({...emptyLayoutBase,openings:[door]})))
+})

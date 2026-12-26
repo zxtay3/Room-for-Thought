@@ -1,3 +1,4 @@
+import { layoutPositions, roomOpenings, withLayout, canStandMulti } from './multiRooms'
 import { openingError } from './openings'
 import { hasBlockedDoor } from './doorClearance'
 import type { Project } from './projectStorage'
@@ -7,19 +8,31 @@ import { canStand, VIEWER_RADIUS } from './walkthrough'
 import { doorHinge, DOOR_FRAME, DOOR_THICKNESS } from './doorClearance'
 export const CONNECTION_ID = 'shared-connecting-door'
 export function roomViews(project: Project) {
+  if(project.layout){
+    const {rooms,totalWidth,totalLength}=layoutPositions(project.layout)
+    return {rooms:rooms.map((r,index)=>({...project,layout:undefined,adjacent:undefined,room:{name:r.name,width:r.width,length:r.length,height:project.room.height},finishes:r.finishes,furniture:r.furniture,openings:roomOpenings(project.layout!,r.id),x:r.x,z:r.z,index})),totalWidth,totalLength}
+  }
   const a=project.adjacent
   const totalWidth=project.room.width+(a ? WALL_THICKNESS+a.width : 0)
   const firstX=a ? -totalWidth/2+project.room.width/2 : 0
-  const rooms=[{...project,adjacent:undefined,x:firstX,index:0}]
+  const rooms=[{...project,adjacent:undefined,x:firstX,z:0,index:0}]
   if(a) rooms.push({...project,adjacent:undefined,room:{...project.room,name:a.name,width:a.width},finishes:a.finishes,
-    furniture:a.furniture,openings:[...a.openings,a.connection],x:totalWidth/2-a.width/2,index:1})
-  return {rooms,totalWidth}
+    furniture:a.furniture,openings:[...a.openings,a.connection],x:totalWidth/2-a.width/2,z:0,index:1})
+  return {rooms,totalWidth,totalLength:project.room.length}
 }
 export function selectedRoomProject(project:Project,index:number):Project {
+  if(project.layout)return {...project,...roomViews(project).rooms[index],layout:project.layout}
   const a=project.adjacent
   return index===1&&a ? {...project,room:{...project.room,name:a.name,width:a.width},finishes:a.finishes,furniture:a.furniture,openings:[...a.openings,a.connection]} : project
 }
 export function updateRoomProject(project:Project,index:number,update:(room:Project)=>Project):Project {
+  if(project.layout){
+    const r=project.layout.rooms[index]
+    if(!r)return project
+    const next=update(selectedRoomProject(project,index))
+    const updated={...r,name:next.room.name,width:next.room.width,length:next.room.length,finishes:next.finishes,furniture:next.furniture,openings:next.openings.filter(o=>!project.layout!.connections.some(c=>c.id===o.id))}
+    return withLayout({...project,lighting:next.lighting,room:{...project.room,height:next.room.height}},{...project.layout,rooms:project.layout.rooms.map((entry,i)=>i===index?updated:entry)})
+  }
   if(index!==1||!project.adjacent)return update(project)
   const next=update(selectedRoomProject(project,1)),a=project.adjacent
   return {...project,lighting:next.lighting,adjacent:{...a,...(next.room.name!==undefined ? {name:next.room.name} : {}),width:next.room.width,finishes:next.finishes,furniture:next.furniture,
@@ -30,6 +43,7 @@ export function connectingDoor():Opening {
 }
 // The outer boundary remains solid. Only the shared doorway is traversable.
 export function canStandInLayout(x:number,z:number,project:Project) {
+  if(project.layout)return canStandMulti(x,z,project)
   const {rooms,totalWidth}=roomViews(project),length=project.room.length
   if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>totalWidth/2-VIEWER_RADIUS||Math.abs(z)>length/2-VIEWER_RADIUS)return false
   const furniture=rooms.flatMap(room=>room.furniture.map(item=>({...item,x:item.x+room.x})))

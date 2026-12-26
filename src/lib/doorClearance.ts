@@ -17,6 +17,7 @@ export function doorHinge(door:Opening) {
 // Convex envelope of the actual panel swept from closed to its displayed 90° angle.
 // Samples every 3°; the same polygon is used for drawing and collision checks.
 export function doorSwingPolygon(door:Opening,length:number,width:number=length): FloorPoint[] {
+  if(door.passage)return [[door.offset-door.width/2,0],[door.offset+door.width/2,0],[door.offset+door.width/2,.3],[door.offset-door.width/2,.3]].map(p=>wallPoint(door.wall,width,length,p[0],p[1]))
   const hingeX=door.offset-door.width/2+DOOR_FRAME, hingeZ=0
   const points:FloorPoint[]=[]
   for(let i=0;i<=30;i++) {

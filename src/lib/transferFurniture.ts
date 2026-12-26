@@ -1,12 +1,11 @@
 import { roomName } from './roomNames'
 import type { Project } from './projectStorage'
-import { selectedRoomProject, updateRoomProject } from './adjacentRooms'
+import { roomViews, selectedRoomProject, updateRoomProject } from './adjacentRooms'
 import { findDuplicatePosition } from './collision'
 
-export function transferFurniture(project:Project,sourceIndex:number,id:string):Project|string {
-  if(!project.adjacent)return 'Add a second room before moving furniture between rooms.'
-  if(sourceIndex!==0 && sourceIndex!==1)return 'Source room not found.'
-  const targetIndex=1-sourceIndex
+export function transferFurniture(project:Project,sourceIndex:number,id:string,targetIndex=1-sourceIndex):Project|string {
+  if(roomViews(project).rooms.length<2)return 'Add a second room before moving furniture between rooms.'
+  if(!roomViews(project).rooms[sourceIndex]||!roomViews(project).rooms[targetIndex]||sourceIndex===targetIndex)return 'Source room not found.'
   const source=selectedRoomProject(project,sourceIndex),target=selectedRoomProject(project,targetIndex)
   const item=source.furniture.find(entry=>entry.id===id)
   if(!item)return 'Select furniture to move.'
